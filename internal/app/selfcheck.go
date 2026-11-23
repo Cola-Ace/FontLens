@@ -148,7 +148,7 @@ func (c *cancelCheckContext) Err() error {
 func checkScopeCounts() error {
 	root := filepath.Join(os.TempDir(), "fontlens-scope-check")
 	child := filepath.Join(root, "nested")
-	collection := filepath.Join(child, "faces.ttc")
+	collection := filepath.Join(strings.ToUpper(child), "faces.ttc")
 	app := appState{
 		sources: []string{root, child},
 		faces: []fonts.Entry{
@@ -160,8 +160,15 @@ func checkScopeCounts() error {
 	}
 	app.systemIDs = map[string]bool{app.faces[0].ID(): true, app.faces[1].ID(): true}
 	app.recount()
-	if app.count("all") != 3 || app.count("system") != 2 || app.count("custom") != 2 || app.count(root) != 2 || app.count(child) != 2 {
-		return fmt.Errorf("directory face counts mismatch")
+	for _, check := range []struct {
+		scope string
+		want  int
+	}{{"all", 3}, {"system", 2}, {"custom", 2}, {root, 2}, {child, 2}} {
+		app.scope = check.scope
+		app.rebuild()
+		if count := app.count(check.scope); count != check.want || len(app.rows) != check.want {
+			return fmt.Errorf("scope %q: sidebar has %d, list has %d, want %d", check.scope, count, len(app.rows), check.want)
+		}
 	}
 	return nil
 }

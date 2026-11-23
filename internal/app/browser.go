@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"fontlens/internal/fonts"
 	"github.com/egoist/mygo"
@@ -155,7 +156,7 @@ func (counter *scopeCounter) add(face fonts.Entry, system bool, sources []string
 			}
 		}
 		for current := directory; ; {
-			scopes = append(scopes, current)
+			scopes = append(scopes, scopeKey(current))
 			parent := filepath.Dir(current)
 			if parent == current {
 				break
@@ -187,7 +188,24 @@ func (counter *scopeCounter) addName(scope, key string) {
 }
 
 func (a *appState) count(scope string) int {
-	return a.scopeCounts[scope]
+	return a.scopeCounts[scopeKey(scope)]
+}
+
+func scopeKey(scope string) string {
+	switch scope {
+	case "all", "system", "custom":
+		return scope
+	}
+	path := strings.TrimSuffix(filepath.Clean(scope), string(filepath.Separator))
+	return strings.Map(func(character rune) rune {
+		for {
+			folded := unicode.SimpleFold(character)
+			if folded <= character {
+				return folded
+			}
+			character = folded
+		}
+	}, path)
 }
 
 func (a *appState) browser(c *ui.Context, width float32) {
