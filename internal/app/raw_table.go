@@ -50,7 +50,8 @@ func (a *appState) loadRawPage(page int) {
 }
 
 func (a *appState) rawTableView(c *ui.Context) {
-	ui.Column(c).Fill().Padding(20).Gap(12).Children(func() {
+	const padding = 20
+	ui.Column(c).Fill().Padding(padding).Gap(12).Children(func() {
 		ui.Row(c).Gap(12).Children(func() {
 			if ui.Button(c, "返回详情").Clicked() {
 				a.closeRawTable()
@@ -78,7 +79,7 @@ func (a *appState) rawTableView(c *ui.Context) {
 			}
 			return
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
+		ui.Scroll(c).Grow(1).MarginEnd(-padding).PaddingEnd(padding).Children(func() {
 			for offset := 0; offset < len(a.rawData); offset += 16 {
 				last := min(offset+16, len(a.rawData))
 				var hex, ascii strings.Builder

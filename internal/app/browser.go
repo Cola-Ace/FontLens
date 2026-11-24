@@ -209,6 +209,8 @@ func scopeKey(scope string) string {
 }
 
 func (a *appState) browser(c *ui.Context, width float32) {
+	const padding = 16
+	const scrollbarColumn = 3
 	if a.tableSort != a.sortSeen {
 		a.sortMode = (a.sortMode + 1) % 3
 		switch a.sortMode {
@@ -223,7 +225,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 		a.rebuild()
 		a.table.ScrollTo(0, ui.Start)
 	}
-	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
+	ui.Column(c).Fill().Padding(padding).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
 			if ui.SearchField(c, &a.query).Placeholder("搜索字体全名").Grow(1).Changed() {
 				a.rebuild()
@@ -273,7 +275,15 @@ func (a *appState) browser(c *ui.Context, width float32) {
 		a.table.Key = func(row int) any { return a.rows[row].ID() }
 		// Scan batches can insert sorted rows above the current viewport.
 		a.table.KeepOffset = true
+		a.table.HeaderCell = func(cell ui.Element, column int) {
+			if column == scrollbarColumn {
+				cell.AccessHidden(true)
+			}
+		}
 		a.table.CellMenu = func(m *ui.Menu, row, column int) {
+			if column == scrollbarColumn {
+				return
+			}
 			a.selectedRow = row
 			face := a.rows[row]
 			a.selectedID = face.ID()
@@ -293,7 +303,12 @@ func (a *appState) browser(c *ui.Context, width float32) {
 			sortTitle += " · 原始顺序"
 		}
 		nameWidth := max(120, defaultNameWidth+(width-defaultCenterWidth)/2)
-		columns := []ui.TableColumn{{Title: "对比", Width: 52}, {Title: sortTitle, ID: "name", Width: nameWidth, Sortable: true}, {Title: "预览（Family Name）", ID: "preview"}}
+		columns := []ui.TableColumn{
+			{Title: "对比", Width: 52},
+			{Title: sortTitle, ID: "name", Width: nameWidth, Sortable: true},
+			{Title: "预览（Family Name）", ID: "preview"},
+			{ID: "scrollbar", Width: padding, Fixed: true},
+		}
 		listTheme := *c.Theme()
 		listTheme.Spacing = 3
 		// Visible reports the last frame; reading it requests a new frame when scrolling changes it.
@@ -301,8 +316,16 @@ func (a *appState) browser(c *ui.Context, width float32) {
 		first = min(max(0, first), len(a.rows))
 		end := min(max(first, last+1), len(a.rows))
 		a.syncPreviews(c, a.rows[first:end], "", a.previewSize, 0, max(44, int(math.Ceil(float64(a.previewSize*1.4)))))
-		ui.Themed(c, &listTheme).Grow(1).Children(func() {
+		tablePane := ui.Themed(c, &listTheme).Grow(1).Margin(0, -padding, -padding, 0)
+		bars := ui.ScrollbarStyle{Track: listTheme.Background}
+		if !tablePane.Hovered() {
+			bars.Thumb = listTheme.Background
+		}
+		tablePane.Children(func() {
 			if ui.Table(c, &a.table, columns, len(a.rows), func(row, column int) {
+				if column == scrollbarColumn {
+					return
+				}
 				face := a.rows[row]
 				cell := ui.Row(c).Fill().AlignItems(ui.Center).Children(func() {
 					if column == 0 {
@@ -326,6 +349,9 @@ func (a *appState) browser(c *ui.Context, width float32) {
 						a.previewTextView(c, face, face.Family, a.previewSize, 0, max(44, int(math.Ceil(float64(a.previewSize*1.4)))))
 					}
 				})
+				if row == len(a.rows)-1 {
+					cell.Margin(0, 0, padding, 0)
+				}
 				if cell.RowDoubleClicked() {
 					path, err := windows.UTF16PtrFromString(face.Path)
 					if err == nil {
@@ -336,7 +362,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 						a.showErrors = true
 					}
 				}
-			}).Grow(1).Changed() {
+			}).Grow(1).ScrollbarStyle(bars).KeepScrollbars(true).Changed() {
 				if a.selectedRow >= 0 && a.selectedRow < len(a.rows) {
 					a.selectedID = a.rows[a.selectedRow].ID()
 				}

@@ -126,7 +126,7 @@ func (a *appState) compareView(c *ui.Context) {
 		})
 		a.previewToolbar(c)
 		a.syncPreviews(c, faces, a.previewText, a.previewSize, previewWidth, 0)
-		ui.Scroll(c).Grow(1).Gap(gap).Children(func() {
+		ui.Scroll(c).Grow(1).MarginEnd(-outerPadding).PaddingEnd(outerPadding).Gap(gap).Children(func() {
 			for start := 0; start < len(faces); start += columns {
 				end := min(start+columns, len(faces))
 				ui.Row(c).Gap(gap).AlignItems(ui.Stretch).Children(func() {

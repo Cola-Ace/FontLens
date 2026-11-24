@@ -28,7 +28,8 @@ func (a *appState) treeChildren(node string) []string {
 }
 
 func (a *appState) sidebar(c *ui.Context) {
-	ui.Column(c).Fill().Padding(8, 12).Gap(12).Children(func() {
+	const sidePadding = 12
+	ui.Column(c).Fill().Padding(8, sidePadding).Gap(12).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
 			titleColor := ui.Hex("#000000")
 			if c.Theme().Dark {
@@ -171,7 +172,7 @@ func (a *appState) sidebar(c *ui.Context) {
 			a.showErrors = !a.showErrors
 		}
 		if a.showErrors {
-			ui.Scroll(c).Height(160).Children(func() {
+			ui.Scroll(c).Height(160).MarginEnd(-sidePadding).PaddingEnd(sidePadding).Children(func() {
 				for _, message := range a.errors {
 					ui.Text(c, message).FontSize(12)
 				}

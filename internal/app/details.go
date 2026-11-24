@@ -182,7 +182,7 @@ func (a *appState) details(c *ui.Context, width float32) {
 			default:
 				coverageRow(c, rows[index-1])
 			}
-		}).Grow(1).Gap(12).Disabled(a.detailLoading != nil).DimDisabled(false)
+		}).Grow(1).MarginEnd(-padding).PaddingEnd(padding).Gap(12).Disabled(a.detailLoading != nil).DimDisabled(false)
 	})
 }
 

@@ -176,10 +176,12 @@ func filterCoverage(rows []coverage.Row, query string) []coverage.Row {
 }
 
 func (a *appState) coverageList(c *ui.Context, title string, rows []coverage.Row) {
+	const padding = 8
 	filtered := filterCoverage(rows, a.coverageQuery)
-	ui.Column(c).Fill().Padding(8).Gap(8).Children(func() {
+	ui.Column(c).Fill().Padding(padding).Gap(8).Children(func() {
 		ui.Textf(c, "%s (%d)", title, len(filtered)).Bold()
-		ui.List(c, nil, len(filtered), func(index int) { coverageRow(c, filtered[index]) }).Grow(1)
+		ui.List(c, nil, len(filtered), func(index int) { coverageRow(c, filtered[index]) }).
+			Grow(1).MarginEnd(-padding).PaddingEnd(padding)
 	})
 }
 
