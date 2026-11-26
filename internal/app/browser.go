@@ -41,15 +41,17 @@ func within(root, path string) bool {
 }
 
 type browserEntry struct {
-	face          fonts.Entry
-	id, name, key string
-	order         []byte
-	inResults     bool
+	face        fonts.Entry
+	id, key     string
+	searchNames []string
+	order       []byte
+	inResults   bool
 }
 
 func (a *appState) rebuild() {
 	seen := make(map[string]struct{})
 	query := strings.ToLower(a.query)
+	matches := func(name string) bool { return strings.Contains(name, query) }
 	for len(a.browserEntries) < len(a.faces) {
 		a.browserEntries = append(a.browserEntries, browserEntry{})
 	}
@@ -60,15 +62,16 @@ func (a *appState) rebuild() {
 	var buffer collate.Buffer
 	for i, face := range a.faces {
 		entry := &a.browserEntries[i]
-		if entry.face != face || entry.id == "" {
-			name := strings.ToLower(face.FullName)
-			*entry = browserEntry{face: face, id: face.ID(), name: name, key: strings.TrimSpace(name)}
-			if entry.key == "" {
-				entry.key = entry.id
+		if entry.id == "" || !entry.face.Equal(face) {
+			names := make([]string, 0, len(face.FamilyNames)+2)
+			names = append(names, strings.ToLower(face.FullName), strings.ToLower(filepath.Base(face.Path)))
+			for _, name := range face.FamilyNames {
+				names = append(names, strings.ToLower(name))
 			}
+			*entry = browserEntry{face: face, id: face.ID(), key: fontNameKey(face), searchNames: names}
 		}
 		entry.inResults = false
-		if (a.format == "" || face.Format == a.format) && strings.Contains(entry.name, query) && a.inScope(entry) {
+		if (a.format == "" || face.Format == a.format) && slices.ContainsFunc(entry.searchNames, matches) && a.inScope(entry) {
 			if _, exists := seen[entry.key]; exists {
 				continue
 			}
@@ -79,7 +82,7 @@ func (a *appState) rebuild() {
 					nameOrder = collate.New(language.Chinese, collate.IgnoreCase, collate.Numeric)
 				}
 				buffer.Reset()
-				entry.order = bytes.Clone(nameOrder.KeyFromString(&buffer, face.FullName))
+				entry.order = bytes.Clone(nameOrder.KeyFromString(&buffer, face.DisplayName()))
 			}
 			ordered = append(ordered, i)
 		}
@@ -94,7 +97,7 @@ func (a *appState) rebuild() {
 			if order == 0 {
 				order = left.face.Index - right.face.Index
 			}
-			if a.sortMode == 2 && !strings.EqualFold(left.face.FullName, right.face.FullName) {
+			if a.sortMode == 2 && !strings.EqualFold(left.face.DisplayName(), right.face.DisplayName()) {
 				return -order
 			}
 			return order
@@ -227,7 +230,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 	}
 	ui.Column(c).Fill().Padding(padding).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
-			if ui.SearchField(c, &a.query).Placeholder("搜索字体全名").Grow(1).Changed() {
+			if ui.SearchField(c, &a.query).Placeholder("搜索字体全名、家族名或文件名").Grow(1).Changed() {
 				a.rebuild()
 			}
 			if ui.Button(c, fmt.Sprintf("对比 (%d)", len(a.compareIDs))).Clicked() && len(a.compareIDs) >= 2 {
@@ -342,7 +345,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 							}
 						}
 					} else if column == 1 {
-						ui.Text(c, face.FullName).SingleLine().Padding(8, 4)
+						ui.Text(c, face.DisplayName()).SingleLine().Padding(8, 4)
 					} else if face.Family == "" {
 						ui.Text(c, "Family Name 未提供").TextColor(c.Theme().TextMuted).SingleLine()
 					} else {

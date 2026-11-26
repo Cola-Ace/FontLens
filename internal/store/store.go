@@ -19,9 +19,8 @@ import (
 )
 
 const (
-	legacyFaceVersion = 10
-	faceVersion       = 11
-	coverageVersion   = 10
+	faceVersion     = 14
+	coverageVersion = 10
 )
 
 var gzipReaders sync.Pool
@@ -35,7 +34,6 @@ type Store struct{ db *sql.DB }
 
 type cachedFaces struct {
 	size, modified int64
-	version        int
 	payload        []byte
 }
 
@@ -45,7 +43,6 @@ type FaceRecord struct {
 	Path           string
 	Size, Modified int64
 	Faces          []fonts.Entry
-	Upgrade        bool
 }
 
 func (s *Store) SaveFacesBatch(ctx context.Context, records []FaceRecord) error {
@@ -73,18 +70,8 @@ func (s *Store) SaveFacesBatch(ctx context.Context, records []FaceRecord) error 
 		return err
 	}
 	defer statement.Close()
-	upgrade, err := tx.PrepareContext(ctx, `UPDATE faces SET version=?, payload=?
-		WHERE path=? AND size=? AND modified=? AND version=?`)
-	if err != nil {
-		return err
-	}
-	defer upgrade.Close()
 	for i, record := range records {
-		if record.Upgrade {
-			_, err = upgrade.ExecContext(ctx, faceVersion, payloads[i], record.Path, record.Size, record.Modified, legacyFaceVersion)
-		} else {
-			_, err = statement.ExecContext(ctx, record.Path, record.Size, record.Modified, faceVersion, payloads[i])
-		}
+		_, err = statement.ExecContext(ctx, record.Path, record.Size, record.Modified, faceVersion, payloads[i])
 		if err != nil {
 			return err
 		}
@@ -93,7 +80,7 @@ func (s *Store) SaveFacesBatch(ctx context.Context, records []FaceRecord) error 
 }
 
 func (s *Store) LoadFaces(ctx context.Context) (*FaceCache, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT path,size,modified,version,payload FROM faces WHERE version IN (?,?)`, legacyFaceVersion, faceVersion)
+	rows, err := s.db.QueryContext(ctx, `SELECT path,size,modified,payload FROM faces WHERE version=?`, faceVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +89,7 @@ func (s *Store) LoadFaces(ctx context.Context) (*FaceCache, error) {
 	for rows.Next() {
 		var path string
 		var file cachedFaces
-		if err := rows.Scan(&path, &file.size, &file.modified, &file.version, &file.payload); err != nil {
+		if err := rows.Scan(&path, &file.size, &file.modified, &file.payload); err != nil {
 			return nil, err
 		}
 		cache.files[path] = file
@@ -122,7 +109,6 @@ func (c *FaceCache) Lookup(record *FaceRecord) bool {
 		return false
 	}
 	record.Faces, found = decodeFaces(file.payload)
-	record.Upgrade = found && file.version == legacyFaceVersion
 	return found
 }
 
@@ -177,7 +163,7 @@ func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) Faces(path string, size, modified int64) ([]fonts.Entry, bool) {
 	var payload []byte
-	err := s.db.QueryRow(`SELECT payload FROM faces WHERE path=? AND size=? AND modified=? AND version IN (?,?)`, path, size, modified, legacyFaceVersion, faceVersion).Scan(&payload)
+	err := s.db.QueryRow(`SELECT payload FROM faces WHERE path=? AND size=? AND modified=? AND version=?`, path, size, modified, faceVersion).Scan(&payload)
 	if err != nil {
 		return nil, false
 	}

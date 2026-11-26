@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -50,17 +51,36 @@ type NamedInstance struct {
 }
 
 type Entry struct {
-	Path     string
-	Size     int64
-	Modified int64
-	Index    int
-	Count    int
-	Format   string
-	FullName string
-	Family   string
+	Path        string
+	Size        int64
+	Modified    int64
+	Index       int
+	Count       int
+	Format      string
+	FullName    string
+	Family      string
+	FamilyNames []string
+	ListName    string
 }
 
 func (f Entry) ID() string { return fmt.Sprintf("%s#%d", strings.ToLower(f.Path), f.Index) }
+
+func (f Entry) DisplayName() string {
+	if f.ListName != "" {
+		return f.ListName
+	}
+	if f.FullName != "" {
+		return f.FullName
+	}
+	return filepath.Base(f.Path)
+}
+
+func (f Entry) Equal(other Entry) bool {
+	return f.Path == other.Path && f.Size == other.Size && f.Modified == other.Modified &&
+		f.Index == other.Index && f.Count == other.Count && f.Format == other.Format &&
+		f.FullName == other.FullName && f.Family == other.Family && f.ListName == other.ListName &&
+		slices.Equal(f.FamilyNames, other.FamilyNames)
+}
 
 type Face struct {
 	Entry
@@ -195,9 +215,15 @@ func read(ctx context.Context, path string, selected int, indexOnly bool) ([]Fac
 			names = readNames(data)
 			face.FullName = preferredName(names, 4)
 			face.Family = preferredName(names, 1)
+			face.FamilyNames = familyNames(names)
+			face.ListName = displayFamilyName(names, face.Family)
 		}
 		if face.FullName == "" {
-			face.FullName = fmt.Sprintf("名称未提供 · %s · 面 %d", filepath.Base(path), index+1)
+			filename := filepath.Base(path)
+			if face.ListName == "" {
+				face.ListName = filename
+			}
+			face.FullName = fmt.Sprintf("名称未提供 · %s · 面 %d", filename, index+1)
 		}
 		if indexOnly {
 			result = append(result, face)
@@ -467,7 +493,7 @@ func readNames(data []byte) []NameRecord {
 func preferredName(records []NameRecord, id uint16) string {
 	best, score := "", -1
 	for _, record := range records {
-		if record.ID != id || !record.Decoded || record.Value == "" || shadowedName(record, records) {
+		if record.ID != id || !record.Decoded || strings.TrimSpace(record.Value) == "" || shadowedName(record, records) {
 			continue
 		}
 		n := 0
