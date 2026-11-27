@@ -294,6 +294,12 @@ func (a *appState) browser(c *ui.Context, width float32) {
 			if m.Item("复制 Family Name").Disabled(family == "").Chosen() {
 				mygo.Clipboard.WriteText(family)
 			}
+			if m.Item("复制字体文件").Chosen() {
+				if err := mygo.Clipboard.WriteFiles(face.Path); err != nil {
+					a.errors = append(a.errors, "复制字体文件失败: "+err.Error())
+					a.showErrors = true
+				}
+			}
 			if m.Item("打开该字体所在目录").Chosen() {
 				if err := revealFontFile(face.Path); err != nil {
 					a.errors = append(a.errors, "定位字体文件失败: "+err.Error())
