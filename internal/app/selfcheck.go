@@ -2,10 +2,8 @@ package app
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"database/sql"
-	"encoding/gob"
 	"errors"
 	"fmt"
 	"image"
@@ -148,7 +146,7 @@ func (c *cancelCheckContext) Err() error {
 func checkScopeCounts() error {
 	root := filepath.Join(os.TempDir(), "fontlens-scope-check")
 	child := filepath.Join(root, "nested")
-	collection := filepath.Join(child, "faces.ttc")
+	collection := filepath.Join(strings.ToUpper(child), "faces.ttc")
 	app := appState{
 		sources: []string{root, child},
 		faces: []fonts.Entry{
@@ -160,8 +158,15 @@ func checkScopeCounts() error {
 	}
 	app.systemIDs = map[string]bool{app.faces[0].ID(): true, app.faces[1].ID(): true}
 	app.recount()
-	if app.count("all") != 3 || app.count("system") != 2 || app.count("custom") != 2 || app.count(root) != 2 || app.count(child) != 2 {
-		return fmt.Errorf("directory face counts mismatch")
+	for _, check := range []struct {
+		scope string
+		want  int
+	}{{"all", 3}, {"system", 2}, {"custom", 2}, {root, 2}, {child, 2}} {
+		app.scope = check.scope
+		app.rebuild()
+		if count := app.count(check.scope); count != check.want || len(app.rows) != check.want {
+			return fmt.Errorf("scope %q: sidebar has %d, list has %d, want %d", check.scope, count, len(app.rows), check.want)
+		}
 	}
 	return nil
 }
@@ -183,15 +188,42 @@ func checkNameSorting() error {
 			return fmt.Errorf("natural name descending sort failed: %v", names)
 		}
 	}
+	app := appState{scope: "all", faces: []fonts.Entry{
+		{Path: "a.ttf", FullName: "First Font", Family: "First Family", ListName: "字族 10"},
+		{Path: "b.ttf", FullName: "Second Font", Family: "Second Family", ListName: "字族 2"},
+	}}
+	for _, check := range []struct {
+		mode int
+		want string
+	}{{1, "字族 2"}, {2, "字族 10"}} {
+		app.sortMode = check.mode
+		app.rebuild()
+		if len(app.rows) != 2 || app.rows[0].DisplayName() != check.want {
+			return fmt.Errorf("localized name sort failed in mode %d", check.mode)
+		}
+	}
+	for _, check := range []struct {
+		entry fonts.Entry
+		want  string
+	}{
+		{fonts.Entry{ListName: "字族", FullName: "Full Font"}, "字族"},
+		{fonts.Entry{ListName: "English Family", FullName: "Full Font"}, "English Family"},
+		{fonts.Entry{Path: "fallback.ttf", FullName: "Full Font"}, "Full Font"},
+		{fonts.Entry{Path: filepath.Join("fonts", "fallback.ttf")}, "fallback.ttf"},
+	} {
+		if got := check.entry.DisplayName(); got != check.want {
+			return fmt.Errorf("display name = %q, want %q", got, check.want)
+		}
+	}
 	return nil
 }
 
 func checkFontDeduplication() error {
 	root := filepath.Join(os.TempDir(), "fontlens-dedup-check")
 	app := appState{scope: "all", faces: []fonts.Entry{
-		{Path: filepath.Join(root, "original.ttf"), Format: "TTF", FullName: "Font Regular"},
+		{Path: filepath.Join(root, "original.ttf"), Format: "TTF", FullName: "Font Regular", ListName: "字族"},
 		{Path: filepath.Join(root, "copies", "copy.woff2"), Format: "WOFF2", FullName: " font regular "},
-		{Path: filepath.Join(root, "collection.ttc"), Index: 1, Format: "TTC", FullName: "Font Bold"},
+		{Path: filepath.Join(root, "collection.ttc"), Index: 1, Format: "TTC", FullName: "Font Bold", ListName: "字族"},
 		{Path: filepath.Join(root, "unnamed-a.ttf")},
 		{Path: filepath.Join(root, "unnamed-b.ttf")},
 	}}
@@ -210,6 +242,12 @@ func checkFontDeduplication() error {
 		return fmt.Errorf("font deduplication format filter failed")
 	}
 	app.format = ""
+	app.query = "COPY.WOFF2"
+	app.rebuild()
+	if len(app.rows) != 1 || app.rows[0].ID() != app.faces[1].ID() {
+		return fmt.Errorf("font deduplication filename filter failed")
+	}
+	app.query = "regular"
 	app.scope = filepath.Join(root, "copies")
 	app.rebuild()
 	if len(app.rows) != 1 || app.rows[0].ID() != app.faces[1].ID() {
@@ -220,9 +258,15 @@ func checkFontDeduplication() error {
 
 func checkBrowserMetadata() error {
 	app := appState{scope: "all", sortMode: 1, faces: []fonts.Entry{
-		{Path: "first.ttf", FullName: "Font 10"},
+		{Path: filepath.Join("fonts-directory", "FirstFile.ttf"), FullName: "Font 10", Family: "Main Family", FamilyNames: []string{"Main Family", "本地家族", "Alternate Family"}},
 		{Path: "second.ttf", FullName: "Font 2"},
 	}}
+	app.query = "fonts-directory"
+	app.rebuild()
+	if len(app.rows) != 0 {
+		return fmt.Errorf("font filename search matched a parent directory")
+	}
+	app.query = ""
 	app.rebuild()
 	app.faces[0].FullName = "Font 1"
 	app.selectedID = app.faces[0].ID()
@@ -231,10 +275,18 @@ func checkBrowserMetadata() error {
 		return fmt.Errorf("changed browser metadata was not refreshed")
 	}
 	slices.Reverse(app.faces)
-	app.query = "FONT 1"
+	for _, query := range []string{"FONT 1", "MAIN FAMILY", "本地家族", "ALTERNATE", "firstfile", "FIRSTFILE.TTF"} {
+		app.query = query
+		app.rebuild()
+		if len(app.rows) != 1 || app.rows[0].ID() != app.faces[1].ID() || app.selectedID != app.faces[1].ID() {
+			return fmt.Errorf("reordered browser metadata or search mismatch for %q", query)
+		}
+	}
+	app.faces[1].FamilyNames = []string{"Updated Family"}
+	app.query = "updated"
 	app.rebuild()
 	if len(app.rows) != 1 || app.rows[0].ID() != app.selectedID {
-		return fmt.Errorf("reordered browser metadata or case-insensitive search mismatch")
+		return fmt.Errorf("changed browser family names were not refreshed")
 	}
 	app.faces = app.faces[:1]
 	app.query = ""
@@ -548,31 +600,35 @@ func checkStore(path string, faces []fonts.Face) error {
 		return fmt.Errorf("font index read: %v", err)
 	}
 	for i, entry := range entries {
-		if entry != faces[i].Entry {
+		if !entry.Equal(faces[i].Entry) {
 			return fmt.Errorf("font index entry mismatch")
 		}
 		for _, name := range faces[i].Names {
-			if name.ID == 1 && name.Decoded && name.Value != "" && entry.Family == "" {
+			if name.ID == 1 && name.Decoded && strings.TrimSpace(name.Value) != "" && entry.Family == "" {
 				return fmt.Errorf("font index family name is empty")
+			}
+			if (name.ID == 1 || name.ID == 16 || name.ID == 21) && name.Decoded && name.Value != "" &&
+				!slices.Contains(entry.FamilyNames, name.Value) {
+				return fmt.Errorf("font index missing family name %q (ID %d)", name.Value, name.ID)
 			}
 		}
 	}
 	selected, err := fonts.ReadFace(path, face.Index)
-	if err != nil || selected.Entry != face.Entry || !slices.Equal(selected.Characters, face.Characters) || len(selected.Names) != len(face.Names) {
+	if err != nil || !selected.Entry.Equal(face.Entry) || !slices.Equal(selected.Characters, face.Characters) || len(selected.Names) != len(face.Names) {
 		return fmt.Errorf("font details read mismatch: %v", err)
 	}
 	if err := cache.SaveFaces(path, face.Size, face.Modified, entries); err != nil {
 		return err
 	}
 	reloaded, found := cache.Faces(path, face.Size, face.Modified)
-	if !found || !slices.Equal(reloaded, entries) {
+	if !found || !slices.EqualFunc(reloaded, entries, fonts.Entry.Equal) {
 		return fmt.Errorf("font index cache mismatch")
 	}
 	snapshot, err := cache.LoadFaces(context.Background())
 	if err != nil {
 		return fmt.Errorf("font cache snapshot: %w", err)
 	}
-	if loaded, ok := snapshot.Faces(path, face.Size, face.Modified); !ok || !slices.Equal(loaded, entries) {
+	if loaded, ok := snapshot.Faces(path, face.Size, face.Modified); !ok || !slices.EqualFunc(loaded, entries, fonts.Entry.Equal) {
 		return fmt.Errorf("font cache snapshot mismatch")
 	}
 	for _, changed := range [][2]int64{{face.Size + 1, face.Modified}, {face.Size, face.Modified + 1}} {
@@ -607,7 +663,7 @@ func checkStore(path string, faces []fonts.Face) error {
 		return fmt.Errorf("font cache batch write: %w", err)
 	}
 	for _, record := range records {
-		if loaded, ok := cache.Faces(record.Path, record.Size, record.Modified); !ok || !slices.Equal(loaded, record.Faces) {
+		if loaded, ok := cache.Faces(record.Path, record.Size, record.Modified); !ok || !slices.EqualFunc(loaded, record.Faces, fonts.Entry.Equal) {
 			return fmt.Errorf("font cache batch record mismatch")
 		}
 	}
@@ -615,7 +671,7 @@ func checkStore(path string, faces []fonts.Face) error {
 	if err := cache.SaveFacesBatch(context.Background(), records[:1]); err != nil {
 		return fmt.Errorf("font cache batch update: %w", err)
 	}
-	if loaded, ok := cache.Faces(records[0].Path, records[0].Size, records[0].Modified); !ok || !slices.Equal(loaded, records[0].Faces) {
+	if loaded, ok := cache.Faces(records[0].Path, records[0].Size, records[0].Modified); !ok || !slices.EqualFunc(loaded, records[0].Faces, fonts.Entry.Equal) {
 		return fmt.Errorf("font cache batch update mismatch")
 	}
 	if err := cache.SaveFacesBatch(ctx, records); !errors.Is(err, context.Canceled) {
@@ -626,7 +682,7 @@ func checkStore(path string, faces []fonts.Face) error {
 		return err
 	}
 	defer checkDB.Close()
-	if err := checkLegacyFaceCache(checkDB, cache, entries[0]); err != nil {
+	if err := checkLegacyFaceCache(checkDB, cache, entries); err != nil {
 		return err
 	}
 	if _, err := checkDB.Exec(`CREATE TRIGGER reject_batch BEFORE INSERT ON faces
@@ -646,7 +702,7 @@ func checkStore(path string, faces []fonts.Face) error {
 		readers.Go(func() {
 			for range 32 {
 				loaded, ok := cache.Faces(path, face.Size, face.Modified)
-				if !ok || !slices.Equal(loaded, entries) {
+				if !ok || !slices.EqualFunc(loaded, entries, fonts.Entry.Equal) {
 					failures <- fmt.Errorf("concurrent font cache mismatch")
 					return
 				}
@@ -666,37 +722,32 @@ func checkStore(path string, faces []fonts.Face) error {
 	return nil
 }
 
-func checkLegacyFaceCache(db *sql.DB, cache *store.Store, entry fonts.Entry) error {
-	entry.Path += ".v10"
-	faces := []fonts.Entry{entry}
-	var payload bytes.Buffer
-	writer := gzip.NewWriter(&payload)
-	if err := gob.NewEncoder(writer).Encode(faces); err != nil {
-		return err
-	}
-	if err := writer.Close(); err != nil {
-		return err
-	}
-	if _, err := db.Exec(`INSERT INTO faces(path,size,modified,version,payload) VALUES(?,?,?,10,?)`, entry.Path, entry.Size, entry.Modified, payload.Bytes()); err != nil {
-		return err
-	}
-	snapshot, err := cache.LoadFaces(context.Background())
-	if err != nil {
-		return err
-	}
-	record := store.FaceRecord{Path: entry.Path, Size: entry.Size, Modified: entry.Modified}
-	if !snapshot.Lookup(&record) || !record.Upgrade || !slices.Equal(record.Faces, faces) {
-		return fmt.Errorf("v10 font index lookup mismatch")
-	}
-	if err := cache.SaveFacesBatch(context.Background(), []store.FaceRecord{record}); err != nil {
-		return err
-	}
-	var version int
-	if err := db.QueryRow(`SELECT version FROM faces WHERE path=?`, entry.Path).Scan(&version); err != nil {
-		return err
-	}
-	if loaded, ok := cache.Faces(entry.Path, entry.Size, entry.Modified); version != 11 || !ok || !slices.Equal(loaded, faces) {
-		return fmt.Errorf("v10 font index upgrade mismatch")
+func checkLegacyFaceCache(db *sql.DB, cache *store.Store, entries []fonts.Entry) error {
+	entry := entries[0]
+	for _, version := range []int{10, 11, 12, 13} {
+		if _, err := db.Exec(`UPDATE faces SET version=? WHERE path=?`, version, entry.Path); err != nil {
+			return err
+		}
+		if _, ok := cache.Faces(entry.Path, entry.Size, entry.Modified); ok {
+			return fmt.Errorf("v%d font index was accepted", version)
+		}
+		snapshot, err := cache.LoadFaces(context.Background())
+		if err != nil {
+			return err
+		}
+		reader := scanReader{store: cache, cache: snapshot}
+		lookup := reader.lookup(entry.Path)
+		if lookup.hit {
+			return fmt.Errorf("v%d font cache snapshot was accepted", version)
+		}
+		fresh, err := reader.read(lookup)
+		if err != nil || !slices.EqualFunc(fresh, entries, fonts.Entry.Equal) {
+			return fmt.Errorf("v%d font index reread mismatch: %v", version, err)
+		}
+		reader.flush()
+		if loaded, ok := cache.Faces(entry.Path, entry.Size, entry.Modified); !ok || !slices.EqualFunc(loaded, entries, fonts.Entry.Equal) {
+			return fmt.Errorf("v%d font index rebuild mismatch", version)
+		}
 	}
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"fontlens/internal/fonts"
 	"github.com/egoist/mygo"
@@ -40,15 +41,17 @@ func within(root, path string) bool {
 }
 
 type browserEntry struct {
-	face          fonts.Entry
-	id, name, key string
-	order         []byte
-	inResults     bool
+	face        fonts.Entry
+	id, key     string
+	searchNames []string
+	order       []byte
+	inResults   bool
 }
 
 func (a *appState) rebuild() {
 	seen := make(map[string]struct{})
 	query := strings.ToLower(a.query)
+	matches := func(name string) bool { return strings.Contains(name, query) }
 	for len(a.browserEntries) < len(a.faces) {
 		a.browserEntries = append(a.browserEntries, browserEntry{})
 	}
@@ -59,15 +62,16 @@ func (a *appState) rebuild() {
 	var buffer collate.Buffer
 	for i, face := range a.faces {
 		entry := &a.browserEntries[i]
-		if entry.face != face || entry.id == "" {
-			name := strings.ToLower(face.FullName)
-			*entry = browserEntry{face: face, id: face.ID(), name: name, key: strings.TrimSpace(name)}
-			if entry.key == "" {
-				entry.key = entry.id
+		if entry.id == "" || !entry.face.Equal(face) {
+			names := make([]string, 0, len(face.FamilyNames)+2)
+			names = append(names, strings.ToLower(face.FullName), strings.ToLower(filepath.Base(face.Path)))
+			for _, name := range face.FamilyNames {
+				names = append(names, strings.ToLower(name))
 			}
+			*entry = browserEntry{face: face, id: face.ID(), key: fontNameKey(face), searchNames: names}
 		}
 		entry.inResults = false
-		if (a.format == "" || face.Format == a.format) && strings.Contains(entry.name, query) && a.inScope(entry) {
+		if (a.format == "" || face.Format == a.format) && slices.ContainsFunc(entry.searchNames, matches) && a.inScope(entry) {
 			if _, exists := seen[entry.key]; exists {
 				continue
 			}
@@ -78,7 +82,7 @@ func (a *appState) rebuild() {
 					nameOrder = collate.New(language.Chinese, collate.IgnoreCase, collate.Numeric)
 				}
 				buffer.Reset()
-				entry.order = bytes.Clone(nameOrder.KeyFromString(&buffer, face.FullName))
+				entry.order = bytes.Clone(nameOrder.KeyFromString(&buffer, face.DisplayName()))
 			}
 			ordered = append(ordered, i)
 		}
@@ -93,7 +97,7 @@ func (a *appState) rebuild() {
 			if order == 0 {
 				order = left.face.Index - right.face.Index
 			}
-			if a.sortMode == 2 && !strings.EqualFold(left.face.FullName, right.face.FullName) {
+			if a.sortMode == 2 && !strings.EqualFold(left.face.DisplayName(), right.face.DisplayName()) {
 				return -order
 			}
 			return order
@@ -155,7 +159,7 @@ func (counter *scopeCounter) add(face fonts.Entry, system bool, sources []string
 			}
 		}
 		for current := directory; ; {
-			scopes = append(scopes, current)
+			scopes = append(scopes, scopeKey(current))
 			parent := filepath.Dir(current)
 			if parent == current {
 				break
@@ -187,10 +191,29 @@ func (counter *scopeCounter) addName(scope, key string) {
 }
 
 func (a *appState) count(scope string) int {
-	return a.scopeCounts[scope]
+	return a.scopeCounts[scopeKey(scope)]
+}
+
+func scopeKey(scope string) string {
+	switch scope {
+	case "all", "system", "custom":
+		return scope
+	}
+	path := strings.TrimSuffix(filepath.Clean(scope), string(filepath.Separator))
+	return strings.Map(func(character rune) rune {
+		for {
+			folded := unicode.SimpleFold(character)
+			if folded <= character {
+				return folded
+			}
+			character = folded
+		}
+	}, path)
 }
 
 func (a *appState) browser(c *ui.Context, width float32) {
+	const padding = 16
+	const scrollbarColumn = 3
 	if a.tableSort != a.sortSeen {
 		a.sortMode = (a.sortMode + 1) % 3
 		switch a.sortMode {
@@ -205,9 +228,9 @@ func (a *appState) browser(c *ui.Context, width float32) {
 		a.rebuild()
 		a.table.ScrollTo(0, ui.Start)
 	}
-	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
+	ui.Column(c).Fill().Padding(padding).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
-			if ui.SearchField(c, &a.query).Placeholder("搜索字体全名").Grow(1).Changed() {
+			if ui.SearchField(c, &a.query).Placeholder("搜索字体全名、家族名或文件名").Grow(1).Changed() {
 				a.rebuild()
 			}
 			if ui.Button(c, fmt.Sprintf("对比 (%d)", len(a.compareIDs))).Clicked() && len(a.compareIDs) >= 2 {
@@ -255,7 +278,15 @@ func (a *appState) browser(c *ui.Context, width float32) {
 		a.table.Key = func(row int) any { return a.rows[row].ID() }
 		// Scan batches can insert sorted rows above the current viewport.
 		a.table.KeepOffset = true
+		a.table.HeaderCell = func(cell ui.Element, column int) {
+			if column == scrollbarColumn {
+				cell.AccessHidden(true)
+			}
+		}
 		a.table.CellMenu = func(m *ui.Menu, row, column int) {
+			if column == scrollbarColumn {
+				return
+			}
 			a.selectedRow = row
 			face := a.rows[row]
 			a.selectedID = face.ID()
@@ -263,9 +294,15 @@ func (a *appState) browser(c *ui.Context, width float32) {
 			if m.Item("复制 Family Name").Disabled(family == "").Chosen() {
 				mygo.Clipboard.WriteText(family)
 			}
+			if m.Item("复制字体文件").Chosen() {
+				if err := mygo.Clipboard.WriteFiles(face.Path); err != nil {
+					a.errors = append(a.errors, "复制字体文件失败: "+err.Error())
+					a.showErrors = true
+				}
+			}
 			if m.Item("打开该字体所在目录").Chosen() {
-				if err := mygo.Shell.OpenPath(filepath.Dir(face.Path)); err != nil {
-					a.errors = append(a.errors, "打开字体目录失败: "+err.Error())
+				if err := revealFontFile(face.Path); err != nil {
+					a.errors = append(a.errors, "定位字体文件失败: "+err.Error())
 					a.showErrors = true
 				}
 			}
@@ -275,7 +312,12 @@ func (a *appState) browser(c *ui.Context, width float32) {
 			sortTitle += " · 原始顺序"
 		}
 		nameWidth := max(120, defaultNameWidth+(width-defaultCenterWidth)/2)
-		columns := []ui.TableColumn{{Title: "对比", Width: 52}, {Title: sortTitle, ID: "name", Width: nameWidth, Sortable: true}, {Title: "预览（Family Name）", ID: "preview"}}
+		columns := []ui.TableColumn{
+			{Title: "对比", Width: 52},
+			{Title: sortTitle, ID: "name", Width: nameWidth, Sortable: true},
+			{Title: "预览（Family Name）", ID: "preview"},
+			{ID: "scrollbar", Width: padding, Fixed: true},
+		}
 		listTheme := *c.Theme()
 		listTheme.Spacing = 3
 		// Visible reports the last frame; reading it requests a new frame when scrolling changes it.
@@ -283,8 +325,16 @@ func (a *appState) browser(c *ui.Context, width float32) {
 		first = min(max(0, first), len(a.rows))
 		end := min(max(first, last+1), len(a.rows))
 		a.syncPreviews(c, a.rows[first:end], "", a.previewSize, 0, max(44, int(math.Ceil(float64(a.previewSize*1.4)))))
-		ui.Themed(c, &listTheme).Grow(1).Children(func() {
+		tablePane := ui.Themed(c, &listTheme).Grow(1).Margin(0, -padding, -padding, 0)
+		bars := ui.ScrollbarStyle{Track: listTheme.Background}
+		if !tablePane.Hovered() {
+			bars.Thumb = listTheme.Background
+		}
+		tablePane.Children(func() {
 			if ui.Table(c, &a.table, columns, len(a.rows), func(row, column int) {
+				if column == scrollbarColumn {
+					return
+				}
 				face := a.rows[row]
 				cell := ui.Row(c).Fill().AlignItems(ui.Center).Children(func() {
 					if column == 0 {
@@ -301,13 +351,16 @@ func (a *appState) browser(c *ui.Context, width float32) {
 							}
 						}
 					} else if column == 1 {
-						ui.Text(c, face.FullName).SingleLine().Padding(8, 4)
+						ui.Text(c, face.DisplayName()).SingleLine().Padding(8, 4)
 					} else if face.Family == "" {
 						ui.Text(c, "Family Name 未提供").TextColor(c.Theme().TextMuted).SingleLine()
 					} else {
 						a.previewTextView(c, face, face.Family, a.previewSize, 0, max(44, int(math.Ceil(float64(a.previewSize*1.4)))))
 					}
 				})
+				if row == len(a.rows)-1 {
+					cell.Margin(0, 0, padding, 0)
+				}
 				if cell.RowDoubleClicked() {
 					path, err := windows.UTF16PtrFromString(face.Path)
 					if err == nil {
@@ -318,7 +371,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 						a.showErrors = true
 					}
 				}
-			}).Grow(1).Changed() {
+			}).Grow(1).ScrollbarStyle(bars).KeepScrollbars(true).Changed() {
 				if a.selectedRow >= 0 && a.selectedRow < len(a.rows) {
 					a.selectedID = a.rows[a.selectedRow].ID()
 				}

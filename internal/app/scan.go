@@ -45,18 +45,16 @@ func (reader *scanReader) lookup(path string) faceLookup {
 
 func (reader *scanReader) read(lookup faceLookup) ([]fonts.Entry, error) {
 	record := lookup.record
-	if lookup.err != nil || (lookup.hit && !record.Upgrade) {
+	if lookup.err != nil || lookup.hit {
 		return record.Faces, lookup.err
 	}
-	if !lookup.hit {
-		faces, err := fonts.ReadIndex(record.Path)
-		if err != nil {
-			return nil, err
-		}
-		record.Faces = faces
-		if len(faces) > 0 {
-			record.Size, record.Modified = faces[0].Size, faces[0].Modified
-		}
+	faces, err := fonts.ReadIndex(record.Path)
+	if err != nil {
+		return nil, err
+	}
+	record.Faces = faces
+	if len(faces) > 0 {
+		record.Size, record.Modified = faces[0].Size, faces[0].Modified
 	}
 	if reader.store != nil {
 		reader.pending = append(reader.pending, record)

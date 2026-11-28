@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"strings"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -14,6 +15,87 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
 )
+
+func familyNames(records []NameRecord) []string {
+	var names []string
+	seen := make(map[string]struct{})
+	for _, record := range records {
+		switch record.ID {
+		case 1, 16, 21:
+			if !record.Decoded || record.Value == "" {
+				continue
+			}
+			if _, exists := seen[record.Value]; !exists {
+				seen[record.Value] = struct{}{}
+				names = append(names, record.Value)
+			}
+		}
+	}
+	return names
+}
+
+func displayFamilyName(records []NameRecord, family string) string {
+	best, bestPriority := "", 0
+	for _, id := range []uint16{1, 16, 21} {
+		for _, record := range records {
+			if record.ID != id || !record.Decoded {
+				continue
+			}
+			priority := chineseNamePriority(record)
+			if priority > bestPriority && !shadowedName(record, records) {
+				best, bestPriority = strings.TrimSpace(record.Value), priority
+			}
+		}
+	}
+	if best != "" {
+		return best
+	}
+	if family = strings.TrimSpace(family); family != "" {
+		return family
+	}
+	for _, id := range []uint16{16, 21} {
+		if name := strings.TrimSpace(preferredName(records, id)); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+func chineseNamePriority(record NameRecord) int {
+	if !strings.ContainsFunc(record.Value, func(character rune) bool { return unicode.Is(unicode.Han, character) }) {
+		return 0
+	}
+	if record.LanguageTag != "" {
+		base, subtags, _ := strings.Cut(strings.ToLower(record.LanguageTag), "-")
+		if base != "zh" {
+			return 0
+		}
+		first, _, _ := strings.Cut(subtags, "-")
+		switch first {
+		case "hans", "cn", "sg", "my":
+			return 2
+		default:
+			return 1
+		}
+	}
+	if record.Platform == 3 && record.Language < 0x8000 && record.Language&0x03FF == 0x0004 {
+		switch record.Language {
+		case 0x0004, 0x0804, 0x1004:
+			return 2
+		default:
+			return 1
+		}
+	}
+	if record.Platform == 1 {
+		switch record.Language {
+		case 33:
+			return 2
+		case 19:
+			return 1
+		}
+	}
+	return 0
+}
 
 func legacyNameEncoding(name NameRecord) encoding.Encoding {
 	if name.Platform == 3 {
