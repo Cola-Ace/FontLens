@@ -15,6 +15,7 @@ import (
 	"unsafe"
 
 	"fontlens/internal/fonts"
+	"fontlens/internal/localize"
 	"github.com/deploymenttheory/go-bindings-win32/bindings/runtime/win32"
 	"github.com/deploymenttheory/go-bindings-win32/bindings/win32/foundation"
 	"github.com/deploymenttheory/go-bindings-win32/bindings/win32/graphics/direct2d"
@@ -41,7 +42,7 @@ func Render(ctx context.Context, path string, faceIndex int, axes map[string]flo
 		return nil, fmt.Errorf("invalid preview dimensions")
 	}
 	if strings.ContainsRune(sample, 0) {
-		return nil, fmt.Errorf("预览文字不能包含空字符")
+		return nil, localize.Errorf("预览文字不能包含空字符", "Preview text cannot contain null characters")
 	}
 	select {
 	case renderSlots <- struct{}{}:
@@ -277,7 +278,7 @@ func drawLayout(ctx context.Context, layout *directwrite.IDWriteTextLayout, miss
 	pixelWidth := int(math.Ceil(float64(float32(max(1, width)) * scale)))
 	pixelHeight := int(math.Ceil(float64(float32(height) * scale)))
 	if float64(pixelWidth)*float64(pixelHeight)*4 > maxPreviewBitmapBytes {
-		return nil, fmt.Errorf("预览尺寸过大，请减小字号或缩短文案")
+		return nil, localize.Errorf("预览尺寸过大，请减小字号或缩短文案", "Preview is too large. Reduce the font size or shorten the text.")
 	}
 	var unknown *win32.IUnknown
 	if err := com.CoCreateInstance(&imaging.CLSID_WICImagingFactory, nil, com.CLSCTX_INPROC_SERVER, &imaging.IID_IWICImagingFactory, &unknown); err != nil {

@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"fontlens/internal/codepoints"
+	"fontlens/internal/localize"
 	"github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/font/opentype/tables"
@@ -28,6 +29,7 @@ type NameRecord struct {
 	LanguageTag string
 	Value       string
 	Decoded     bool
+	DecodeError error
 }
 
 type Table struct {
@@ -58,6 +60,7 @@ type Entry struct {
 	Count       int
 	Format      string
 	FullName    string
+	NameMissing bool `json:",omitempty"`
 	Family      string
 	FamilyNames []string
 	ListName    string
@@ -77,7 +80,7 @@ func (f Entry) DisplayName() string {
 
 func (f Entry) Equal(other Entry) bool {
 	return f.Path == other.Path && f.Size == other.Size && f.Modified == other.Modified &&
-		f.Index == other.Index && f.Count == other.Count && f.Format == other.Format &&
+		f.Index == other.Index && f.Count == other.Count && f.Format == other.Format && f.NameMissing == other.NameMissing &&
 		f.FullName == other.FullName && f.Family == other.Family && f.ListName == other.ListName &&
 		slices.Equal(f.FamilyNames, other.FamilyNames)
 }
@@ -96,7 +99,7 @@ type Face struct {
 	Properties []Property
 }
 
-func (f Face) HasUnicodeCmap() bool { return f.Cmap != "" && f.Cmap != "未提供" }
+func (f Face) HasUnicodeCmap() bool { return f.Cmap != "" }
 
 func DecodeWebFont(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
@@ -219,6 +222,7 @@ func read(ctx context.Context, path string, selected int, indexOnly bool) ([]Fac
 			face.ListName = displayFamilyName(names, face.Family)
 		}
 		if face.FullName == "" {
+			face.NameMissing = true
 			filename := filepath.Base(path)
 			if face.ListName == "" {
 				face.ListName = filename
@@ -368,6 +372,8 @@ func ReadRawTable(path string, faceIndex int, tag string) ([]byte, error) {
 
 const TablePageSize = 256
 
+var ErrFontChanged = localize.Errorf("字体文件已更改，请刷新列表", "The font file has changed. Refresh the font list.")
+
 type TablePages struct {
 	face     Entry
 	table    Table
@@ -381,7 +387,7 @@ func (face Entry) openCurrentFile() (*os.File, error) {
 	}
 	info, err := file.Stat()
 	if err == nil && (info.Size() != face.Size || info.ModTime().UnixNano() != face.Modified) {
-		err = fmt.Errorf("字体文件已更改，请刷新列表")
+		err = ErrFontChanged
 	}
 	if err != nil {
 		file.Close()
@@ -408,7 +414,7 @@ func OpenTablePages(face Entry, table Table) (*TablePages, error) {
 		}
 		end := int64(table.Offset) + int64(table.Size)
 		if end > int64(len(decoded)) {
-			return nil, fmt.Errorf("表 %s 超出字体数据范围", table.Tag)
+			return nil, localize.Errorf("表 %s 超出字体数据范围", "Table %s extends past the font data", table.Tag)
 		}
 		pages.unpacked = decoded[table.Offset:end]
 	}
@@ -417,7 +423,7 @@ func OpenTablePages(face Entry, table Table) (*TablePages, error) {
 
 func (pages *TablePages) ReadPage(page int) ([]byte, error) {
 	if page < 0 || page > max(0, pages.table.Size-1)/TablePageSize {
-		return nil, fmt.Errorf("页码超出表 %s 的范围", pages.table.Tag)
+		return nil, localize.Errorf("页码超出表 %s 的范围", "Page number out of range for table %s", pages.table.Tag)
 	}
 	start := page * TablePageSize
 	end := min(start+TablePageSize, pages.table.Size)
@@ -476,14 +482,14 @@ func readNames(data []byte) []NameRecord {
 			name.LanguageTag = languageTags[name.Language-0x8000]
 		}
 		if start > len(data) || length > len(data)-start {
-			name.Value = "解析失败 · 字符串偏移或长度超出 name 表"
+			name.DecodeError = localize.Errorf("解析失败 · 字符串偏移或长度超出 name 表", "Decode failed · String offset or length extends past the name table")
 			result = append(result, name)
 			continue
 		}
 		raw := data[start : start+length]
 		name.Value, name.Decoded = decodeName(raw, name)
 		if !name.Decoded {
-			name.Value = fmt.Sprintf("解析失败 · 原始字节 % X", raw)
+			name.DecodeError = localize.Errorf("解析失败 · 原始字节 % X", "Decode failed · Raw bytes % X", raw)
 		}
 		result = append(result, name)
 	}
@@ -565,11 +571,11 @@ func GlyphMetrics(path string, faceIndex int, glyph uint16) (uint16, int16, erro
 		return 0, 0, err
 	}
 	if len(hhea) < 36 {
-		return 0, 0, fmt.Errorf("hhea 表长度不足")
+		return 0, 0, localize.Errorf("hhea 表长度不足", "hhea table is too short")
 	}
 	count := int(binary.BigEndian.Uint16(hhea[34:36]))
 	if count == 0 || len(hmtx) < count*4 {
-		return 0, 0, fmt.Errorf("hmtx 表长度不足")
+		return 0, 0, localize.Errorf("hmtx 表长度不足", "hmtx table is too short")
 	}
 	advance := binary.BigEndian.Uint16(hmtx[min(int(glyph), count-1)*4:])
 	bearingOffset := int(glyph)*4 + 2
@@ -577,7 +583,7 @@ func GlyphMetrics(path string, faceIndex int, glyph uint16) (uint16, int16, erro
 		bearingOffset = count*4 + (int(glyph)-count)*2
 	}
 	if len(hmtx) < bearingOffset+2 {
-		return 0, 0, fmt.Errorf("glyph %d 超出 hmtx 表范围", glyph)
+		return 0, 0, localize.Errorf("字形 %d 超出 hmtx 表范围", "Glyph %d is outside the hmtx table", glyph)
 	}
 	return advance, int16(binary.BigEndian.Uint16(hmtx[bearingOffset:])), nil
 }
@@ -611,7 +617,7 @@ func readCmap(data []byte) (codepoints.Set, string, error) {
 			return codepoints.New(chars), fmt.Sprintf("(%d, %d)", wanted[0], wanted[1]), nil
 		}
 	}
-	return nil, "未提供", nil
+	return nil, "", nil
 }
 
 func WalkFiles(ctx context.Context, root string, files func([]string), directory func(string), report func(string, error)) error {

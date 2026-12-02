@@ -15,6 +15,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+const (
+	customPreviewPreset   = "自定义"
+	defaultEnglishPreview = "FontLens 123"
+)
+
 type previewRequest struct {
 	cancel context.CancelFunc
 	hint   *loadingHint
@@ -119,10 +124,10 @@ func (a *appState) compareView(c *ui.Context) {
 	previewWidth := max(1, int(cardWidth-2*(cardPadding+border)))
 	ui.Column(c).Fill().Padding(outerPadding).Gap(12).Children(func() {
 		ui.Row(c).Gap(12).Children(func() {
-			if ui.Button(c, "返回浏览").Clicked() {
+			if ui.Button(c, a.t("返回浏览", "Back to browser")).Clicked() {
 				a.comparePage = false
 			}
-			ui.Textf(c, "字体对比 · %d 款", len(faces)).FontSize(22).Bold()
+			ui.Textf(c, a.t("字体对比 · %d 款", "Font comparison · %d fonts"), len(faces)).FontSize(22).Bold()
 		})
 		a.previewToolbar(c)
 		a.syncPreviews(c, faces, a.previewText, a.previewSize, previewWidth, 0)
@@ -133,12 +138,12 @@ func (a *appState) compareView(c *ui.Context) {
 					for _, face := range faces[start:end] {
 						ui.Column(c).Width(cardWidth).Padding(cardPadding).Gap(8).Children(func() {
 							ui.Row(c).Gap(8).Children(func() {
-								ui.Text(c, face.FullName).FontSize(18).Bold().Grow(1)
-								if ui.Button(c, "移除").Clicked() {
+								ui.Text(c, a.fontName(face)).FontSize(18).Bold().Grow(1)
+								if ui.Button(c, a.t("移除", "Remove")).Clicked() {
 									a.compareIDs = slices.DeleteFunc(a.compareIDs, func(id string) bool { return id == face.ID() })
 								}
 							})
-							ui.Textf(c, "%s · 面 %d", face.Path, face.Index+1).SingleLine().TextColor(c.Theme().TextMuted)
+							ui.Textf(c, a.t("%s · 面 %d", "%s · Face %d"), face.Path, face.Index+1).SingleLine().TextColor(c.Theme().TextMuted)
 							a.previewView(c, face, a.previewSize, previewWidth, 0)
 						}).Border(border, c.Theme().Border).Radius(8)
 					}
@@ -150,9 +155,9 @@ func (a *appState) compareView(c *ui.Context) {
 
 func (a *appState) previewToolbar(c *ui.Context) {
 	ui.Row(c).Gap(8).Children(func() {
-		if ui.TextInput(c, &a.previewText).Placeholder("输入预览文案").Grow(1).Changed() {
-			if a.previewPreset == "自定义" {
-				a.customPreviewText = a.previewText
+		if ui.TextInput(c, &a.previewText).Placeholder(a.t("输入预览文案", "Enter preview text")).Grow(1).Changed() {
+			if a.previewPreset == customPreviewPreset {
+				a.customPreviewText = new(a.previewText)
 			} else {
 				if a.previewOverrides == nil {
 					a.previewOverrides = make(map[string]string)
@@ -161,42 +166,53 @@ func (a *appState) previewToolbar(c *ui.Context) {
 			}
 			a.saveSettings()
 		}
-		labels := []string{"自定义"}
+		labels := []string{a.t(customPreviewPreset, "Custom")}
+		keys := []string{customPreviewPreset}
 		for _, preset := range preview.Presets {
-			labels = append(labels, preset.Label)
+			labels = append(labels, a.t(preset.Label, preset.EnglishLabel))
+			keys = append(keys, preset.Label)
 		}
-		if ui.Select(c, &a.previewPreset, labels).Changed() {
-			a.selectPreviewPreset(a.previewPreset)
+		selected := labels[slices.Index(keys, a.previewPreset)]
+		if ui.Select(c, &selected, labels).Changed() {
+			a.selectPreviewPreset(keys[slices.Index(labels, selected)])
 			a.saveSettings()
 		}
 		_, edited := a.previewOverrides[a.previewPreset]
-		if ui.Button(c, "恢复默认文案").Disabled(!edited).Clicked() {
-			delete(a.previewOverrides, a.previewPreset)
+		custom := a.previewPreset == customPreviewPreset
+		if ui.Button(c, a.t("恢复默认文案", "Reset text")).Disabled(!edited && !(custom && a.customPreviewText != nil)).Clicked() {
+			if custom {
+				a.customPreviewText = nil
+			} else {
+				delete(a.previewOverrides, a.previewPreset)
+			}
 			a.selectPreviewPreset(a.previewPreset)
 			a.saveSettings()
 		}
 	})
 	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, "字号 −").Clicked() && a.previewSize > 14 {
+		if ui.Button(c, a.t("字号 −", "Size −")).Clicked() && a.previewSize > 14 {
 			a.previewSize -= 2
 		}
 		ui.Textf(c, "%.0f px", a.previewSize)
-		if ui.Button(c, "字号 +").Clicked() && a.previewSize < 48 {
+		if ui.Button(c, a.t("字号 +", "Size +")).Clicked() && a.previewSize < 48 {
 			a.previewSize += 2
 		}
-		if ui.Button(c, "行距 −").Clicked() {
+		if ui.Button(c, a.t("行距 −", "Spacing −")).Clicked() {
 			a.previewLineHeight = max(1.0, a.previewLineHeight-0.1)
 		}
-		ui.Textf(c, "行距 %.1f×", a.previewLineHeight)
-		if ui.Button(c, "行距 +").Clicked() {
+		ui.Textf(c, a.t("行距 %.1f×", "Line spacing %.1f×"), a.previewLineHeight)
+		if ui.Button(c, a.t("行距 +", "Spacing +")).Clicked() {
 			a.previewLineHeight = min(2.0, a.previewLineHeight+0.1)
 		}
 	})
 }
 
 func (a *appState) selectPreviewPreset(label string) {
-	a.previewPreset = "自定义"
-	a.previewText = a.customPreviewText
+	a.previewPreset = customPreviewPreset
+	a.previewText = a.t("字镜 · 字体预览 123", defaultEnglishPreview)
+	if a.customPreviewText != nil {
+		a.previewText = *a.customPreviewText
+	}
 	for _, preset := range preview.Presets {
 		if preset.Label == label {
 			a.previewPreset = label
@@ -234,11 +250,11 @@ func (a *appState) ensurePreview(face fonts.Entry, sample string, size float32, 
 	if a.previewLoading == nil {
 		a.previewLast = make(map[previewSlot]displayedPreview)
 		a.previewLoading = make(map[previewKey]*previewRequest)
-		a.previewErrors = make(map[previewKey]string)
+		a.previewErrors = make(map[previewKey]error)
 	}
 	key := a.previewKey(face, sample, size, width, height, scale)
 	cache := a.previewCache(key)
-	if cache.bitmap(key) != nil || a.previewLoading[key] != nil || a.previewErrors[key] != "" {
+	if cache.bitmap(key) != nil || a.previewLoading[key] != nil || a.previewErrors[key] != nil {
 		cache.touch(key)
 		return key
 	}
@@ -268,7 +284,7 @@ func (a *appState) ensurePreview(face fonts.Entry, sample string, size float32, 
 				return
 			}
 			if err != nil {
-				a.previewErrors[key] = err.Error()
+				a.previewErrors[key] = err
 				return
 			}
 			cache.put(key, ui.NewBitmap(bitmap.RGBA), bitmap.AllGlyphsMissing)
@@ -379,7 +395,7 @@ func (a *appState) previewTextView(c *ui.Context, face fonts.Entry, sample strin
 		entry := item.Value.(cachedBitmap)
 		if width > 0 && entry.allGlyphsMissing {
 			delete(a.previewLast, slot)
-			return ui.Text(c, "当前字体不含这段文字的字形").TextColor(c.Theme().TextMuted)
+			return ui.Text(c, a.t("当前字体不含这段文字的字形", "This font has no glyphs for the preview text")).TextColor(c.Theme().TextMuted)
 		}
 		bitmap := entry.bitmap
 		frame := displayedPreview{bitmap: bitmap, width: float32(width), height: float32(height)}
@@ -398,8 +414,8 @@ func (a *appState) previewTextView(c *ui.Context, face fonts.Entry, sample strin
 			image.Shrink(0)
 		}
 		return image
-	} else if message := a.previewErrors[key]; message != "" {
-		return ui.Text(c, message).TextColor(c.Theme().TextMuted).SingleLine()
+	} else if err := a.previewErrors[key]; err != nil {
+		return ui.Text(c, a.errorText(err)).TextColor(c.Theme().TextMuted).SingleLine()
 	} else if last := a.previewLast[slot]; last.bitmap != nil {
 		box := ui.Box(c).Size(last.width, last.height)
 		if width == 0 {
@@ -413,7 +429,7 @@ func (a *appState) previewTextView(c *ui.Context, face fonts.Entry, sample strin
 				image.Absolute().Left(0).Top(0)
 			}
 			if loading {
-				ui.Text(c, "更新中…").Absolute().Right(4).Bottom(2).FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, a.t("更新中…", "Updating…")).Absolute().Right(4).Bottom(2).FontSize(12).TextColor(c.Theme().TextMuted)
 			}
 		})
 	} else {
@@ -427,7 +443,7 @@ func (a *appState) previewTextView(c *ui.Context, face fonts.Entry, sample strin
 		}
 		return box.Children(func() {
 			if loading {
-				ui.Text(c, "预览生成中…").TextColor(c.Theme().TextMuted)
+				ui.Text(c, a.t("预览生成中…", "Rendering preview…")).TextColor(c.Theme().TextMuted)
 			}
 		})
 	}

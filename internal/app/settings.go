@@ -11,20 +11,22 @@ import (
 )
 
 type settings struct {
-	Sources           []string              `json:"sources"`
-	SourceNames       map[string]string     `json:"sourceNames,omitempty"`
-	Scope             string                `json:"scope"`
-	Open              []string              `json:"open"`
-	Charsets          []coverage.Definition `json:"charsets"`
-	CharsetRevision   int64                 `json:"charsetRevision"`
-	ThemeMode         int                   `json:"themeMode"`
-	LeftWidth         float32               `json:"leftWidth,omitempty"`
-	CenterWidth       float32               `json:"centerWidth,omitempty"`
-	CoverageSplit     float32               `json:"coverageSplit,omitempty"`
-	TableWidths       map[string]float32    `json:"tableWidths,omitempty"`
-	PreviewPreset     string                `json:"previewPreset"`
-	CustomPreviewText string                `json:"customPreviewText"`
-	PreviewOverrides  map[string]string     `json:"previewOverrides,omitempty"`
+	Sources               []string              `json:"sources"`
+	SourceNames           map[string]string     `json:"sourceNames,omitempty"`
+	Scope                 string                `json:"scope"`
+	Open                  []string              `json:"open"`
+	Charsets              []coverage.Definition `json:"charsets"`
+	CharsetRevision       int64                 `json:"charsetRevision"`
+	ThemeMode             int                   `json:"themeMode"`
+	Language              string                `json:"language,omitempty"`
+	LeftWidth             float32               `json:"leftWidth,omitempty"`
+	CenterWidth           float32               `json:"centerWidth,omitempty"`
+	CoverageSplit         float32               `json:"coverageSplit,omitempty"`
+	TableWidths           map[string]float32    `json:"tableWidths,omitempty"`
+	PreviewPreset         string                `json:"previewPreset"`
+	CustomPreviewText     *string               `json:"customPreviewText,omitempty"`
+	CustomPreviewOverride *string               `json:"customPreviewOverride,omitempty"`
+	PreviewOverrides      map[string]string     `json:"previewOverrides,omitempty"`
 }
 
 func settingsPath() string {
@@ -66,10 +68,17 @@ func (a *appState) loadSettings() {
 		}
 		a.charsets = saved.Charsets
 		a.charsetRevision = saved.CharsetRevision
+		if saved.Language == chinese || saved.Language == english {
+			a.language = saved.Language
+			a.languageOverride = saved.Language
+		}
 		a.previewOverrides = saved.PreviewOverrides
 		if saved.PreviewPreset != "" {
+			a.previewPreset = saved.PreviewPreset
+		}
+		a.customPreviewText = saved.CustomPreviewOverride
+		if a.customPreviewText == nil && saved.CustomPreviewText != nil && *saved.CustomPreviewText != defaultEnglishPreview {
 			a.customPreviewText = saved.CustomPreviewText
-			a.selectPreviewPreset(saved.PreviewPreset)
 		}
 		if saved.ThemeMode >= 0 && saved.ThemeMode <= 2 {
 			a.themeMode = saved.ThemeMode
@@ -90,6 +99,12 @@ func (a *appState) loadSettings() {
 		}
 		for id, width := range saved.TableWidths {
 			if width > 0 {
+				if id == "对比" {
+					if saved.TableWidths["compare"] > 0 {
+						continue
+					}
+					id = "compare"
+				}
 				if a.table.Columns.Widths == nil {
 					a.table.Columns.Widths = make(map[string]float32)
 				}
@@ -114,11 +129,11 @@ func (a *appState) saveSettings() {
 	slices.Sort(open)
 	data, err := json.MarshalIndent(settings{
 		Sources: a.sources, SourceNames: a.sourceNames, Scope: a.scope, Open: open, Charsets: a.charsets,
-		CharsetRevision: a.charsetRevision, ThemeMode: a.themeMode,
+		CharsetRevision: a.charsetRevision, ThemeMode: a.themeMode, Language: a.languageOverride,
 		LeftWidth: a.leftWidth, CenterWidth: a.centerWidth,
 		CoverageSplit: a.coverageSplit,
 		TableWidths:   a.table.Columns.Widths,
-		PreviewPreset: a.previewPreset, CustomPreviewText: a.customPreviewText, PreviewOverrides: a.previewOverrides,
+		PreviewPreset: a.previewPreset, CustomPreviewOverride: a.customPreviewText, PreviewOverrides: a.previewOverrides,
 	}, "", "  ")
 	if err == nil {
 		_ = os.WriteFile(path, data, 0600)

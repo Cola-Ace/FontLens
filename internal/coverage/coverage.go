@@ -61,12 +61,13 @@ var hangul string
 var blockData string
 
 type Row struct {
-	Name    string
-	Covered int
-	Total   int
-	Missing int
-	Percent float64
-	Pending bool
+	Name        string
+	EnglishName string
+	Covered     int
+	Total       int
+	Missing     int
+	Percent     float64
+	Pending     bool
 }
 
 type Result struct {
@@ -112,6 +113,7 @@ func AnalyzeWithContext(ctx context.Context, characters codepoints.Set, imported
 		if err != nil {
 			return Result{}, err
 		}
+		row.EnglishName = definition.EnglishName
 		result.Charsets = append(result.Charsets, row)
 	}
 	counts := make([]int, len(blocks))
@@ -142,7 +144,9 @@ func AnalyzeWithContext(ctx context.Context, characters codepoints.Set, imported
 		}
 		result.Blocks = append(result.Blocks, makeRow(b.name, counts[i], b.total))
 	}
-	result.Blocks = append(result.Blocks, makeRow("私用区", privateCount, privateTotalValue))
+	private := makeRow("私用区", privateCount, privateTotalValue)
+	private.EnglishName = "Private use"
+	result.Blocks = append(result.Blocks, private)
 	sort.SliceStable(result.Blocks, func(i, j int) bool {
 		return blockPriority(result.Blocks[i].Name) < blockPriority(result.Blocks[j].Name)
 	})
@@ -192,29 +196,30 @@ func Builtin(characters codepoints.Set) []Row {
 }
 
 func builtin(ctx context.Context, characters codepoints.Set) ([]Row, error) {
-	definitions := [][2]string{
-		{"GB2312 汉字集", gb2312},
-		{"GBK 汉字集", gbk},
-		{"GB18030-2022 级别 1（汉字及部首）", gb18030Level1},
-		{"GB18030-2022 级别 2（汉字及部首）", gb18030Level2},
-		{"GB18030-2022 级别 3（2024 修订）", gb18030Level3},
-		{"通用规范汉字表（2013，全部）", tgh},
-		{"通用规范汉字表（2013，一级）", tghLevel1},
-		{"通用规范汉字表（2013，二级）", tghLevel2},
-		{"通用规范汉字表（2013，三级）", tghLevel3},
-		{"Big5 字符集（Python 3.12 映射）", big5},
-		{"HKSCS-2016 增补字符集", hkscs},
-		{"日文 JIS X 0208:1990", jis0208},
-		{"日文 JIS X 0213:2004", jis0213},
-		{"韩文 KS X 1001:1992", ks1001},
-		{"韩文音节（Unicode 17.0）", hangul},
+	definitions := [...]struct{ chinese, english, members string }{
+		{"GB2312 汉字集", "GB2312 Han characters", gb2312},
+		{"GBK 汉字集", "GBK Han characters", gbk},
+		{"GB18030-2022 级别 1（汉字及部首）", "GB18030-2022 Level 1 (Han characters and radicals)", gb18030Level1},
+		{"GB18030-2022 级别 2（汉字及部首）", "GB18030-2022 Level 2 (Han characters and radicals)", gb18030Level2},
+		{"GB18030-2022 级别 3（2024 修订）", "GB18030-2022 Level 3 (2024 amendment)", gb18030Level3},
+		{"通用规范汉字表（2013，全部）", "Table of General Standard Chinese Characters (2013, all levels)", tgh},
+		{"通用规范汉字表（2013，一级）", "Table of General Standard Chinese Characters (2013, Level 1)", tghLevel1},
+		{"通用规范汉字表（2013，二级）", "Table of General Standard Chinese Characters (2013, Level 2)", tghLevel2},
+		{"通用规范汉字表（2013，三级）", "Table of General Standard Chinese Characters (2013, Level 3)", tghLevel3},
+		{"Big5 字符集（Python 3.12 映射）", "Big5 character set (Python 3.12 mapping)", big5},
+		{"HKSCS-2016 增补字符集", "Hong Kong Supplementary Character Set (HKSCS-2016)", hkscs},
+		{"日文 JIS X 0208:1990", "Japanese JIS X 0208:1990", jis0208},
+		{"日文 JIS X 0213:2004", "Japanese JIS X 0213:2004", jis0213},
+		{"韩文 KS X 1001:1992", "Korean KS X 1001:1992", ks1001},
+		{"韩文音节（Unicode 17.0）", "Hangul syllables (Unicode 17.0)", hangul},
 	}
 	rows := make([]Row, 0, len(definitions))
 	for _, definition := range definitions {
-		row, err := measure(ctx, definition[0], definition[1], characters)
+		row, err := measure(ctx, definition.chinese, definition.members, characters)
 		if err != nil {
 			return nil, err
 		}
+		row.EnglishName = definition.english
 		rows = append(rows, row)
 	}
 	return rows, ctx.Err()

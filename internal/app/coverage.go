@@ -129,46 +129,53 @@ func (a *appState) coverageView(c *ui.Context) {
 	result, ready := a.cachedCoverage(face.Entry)
 	ui.Column(c).Fill().Padding(20).Gap(12).Children(func() {
 		ui.Row(c).Gap(12).Children(func() {
-			if ui.Button(c, "返回浏览").Clicked() {
+			if ui.Button(c, a.t("返回浏览", "Back to browser")).Clicked() {
 				a.coveragePage = false
 			}
-			ui.Text(c, "字符集支持").FontSize(22).Bold()
+			ui.Text(c, a.t("字符集支持", "Character set support")).FontSize(22).Bold()
 			if a.detailLoading.show() || a.coverageLoading[a.coverageCacheKey(face.Entry)].show() {
-				ui.Text(c, "更新中…").TextColor(c.Theme().TextMuted)
+				ui.Text(c, a.t("更新中…", "Updating…")).TextColor(c.Theme().TextMuted)
 			}
 		})
-		ui.Textf(c, "%s · %s · 面 %d", face.FullName, face.Path, face.Index).SingleLine()
+		ui.Textf(c, a.t("%s · %s · 面 %d", "%s · %s · Face %d"), a.fontName(face.Entry), face.Path, face.Index).SingleLine()
 		if !face.HasUnicodeCmap() {
-			ui.Text(c, "没有可用的 Unicode cmap，无法计算字符集覆盖").TextColor(c.Theme().TextMuted)
+			ui.Text(c, a.t("没有可用的 Unicode cmap，无法计算字符集覆盖", "A usable Unicode cmap is required to calculate coverage")).TextColor(c.Theme().TextMuted)
 			return
 		}
 		if !ready {
 			return
 		}
-		ui.Textf(c, "Unicode 映射码位 %d · 字形 %d · Unicode 17.0.0", result.Codepoints, face.Glyphs)
-		if ui.Button(c, "导入 UTF-8 字表").Clicked() {
+		ui.Textf(c, a.t("Unicode 映射码位 %d · 字形 %d · Unicode 17.0.0", "%d mapped Unicode code points · %d glyphs · Unicode 17.0.0"), result.Codepoints, face.Glyphs)
+		if ui.Button(c, a.t("导入 UTF-8 字表", "Import UTF-8 character set")).Clicked() {
 			a.chooseCharset()
 		}
-		if a.charsetMessage != "" {
-			ui.Text(c, a.charsetMessage)
+		if a.charsetMessage != nil {
+			ui.Text(c, a.charsetMessage())
 		}
-		ui.SearchField(c, &a.coverageQuery).Placeholder("搜索字表或 Unicode 区块")
+		ui.SearchField(c, &a.coverageQuery).Placeholder(a.t("搜索字表或 Unicode 区块", "Search character sets or Unicode blocks"))
 		ui.SplitPercent(c, &a.coverageSplit, func() {
-			a.coverageList(c, "字表", result.Charsets)
+			a.coverageList(c, a.t("字表", "Character sets"), result.Charsets)
 		}, func() {
-			a.coverageList(c, "Unicode 区块", result.Blocks)
+			a.coverageList(c, a.t("Unicode 区块", "Unicode blocks"), result.Blocks)
 		}).Grow(1)
 	})
 }
 
-func filterCoverage(rows []coverage.Row, query string) []coverage.Row {
-	if query == "" {
+func (a *appState) charsetName(name, englishName string) string {
+	if englishName == "" {
+		return name
+	}
+	return a.t(name, englishName)
+}
+
+func (a *appState) filterCoverage(rows []coverage.Row) []coverage.Row {
+	if a.coverageQuery == "" {
 		return rows
 	}
-	query = strings.ToLower(query)
+	query := strings.ToLower(a.coverageQuery)
 	filtered := make([]coverage.Row, 0, len(rows))
 	for _, row := range rows {
-		if strings.Contains(strings.ToLower(row.Name), query) {
+		if strings.Contains(strings.ToLower(a.charsetName(row.Name, row.EnglishName)), query) {
 			filtered = append(filtered, row)
 		}
 	}
@@ -177,30 +184,32 @@ func filterCoverage(rows []coverage.Row, query string) []coverage.Row {
 
 func (a *appState) coverageList(c *ui.Context, title string, rows []coverage.Row) {
 	const padding = 8
-	filtered := filterCoverage(rows, a.coverageQuery)
+	filtered := a.filterCoverage(rows)
 	ui.Column(c).Fill().Padding(padding).Gap(8).Children(func() {
 		ui.Textf(c, "%s (%d)", title, len(filtered)).Bold()
-		ui.List(c, nil, len(filtered), func(index int) { coverageRow(c, filtered[index]) }).
+		ui.List(c, nil, len(filtered), func(index int) { a.coverageRow(c, filtered[index]) }).
 			Grow(1).MarginEnd(-padding).PaddingEnd(padding)
 	})
 }
 
-func coverageRow(c *ui.Context, row coverage.Row) {
+func (a *appState) coverageRow(c *ui.Context, row coverage.Row) {
 	ui.Column(c).Padding(8, 4).Gap(2).Children(func() {
-		ui.Text(c, row.Name).SingleLine()
+		name := a.charsetName(row.Name, row.EnglishName)
+		ui.Text(c, name).SingleLine().Tooltip(name)
 		if row.Pending {
-			ui.Text(c, "待导入 · 可在“字符集支持”页导入字表").TextColor(c.Theme().TextMuted)
+			ui.Text(c, a.t("待导入 · 可在“字符集支持”页导入字表", "Import this set from the Character set support page")).TextColor(c.Theme().TextMuted)
 			return
 		}
-		ui.Textf(c, "%d / %d · %.2f%% · 缺 %d", row.Covered, row.Total, row.Percent, row.Missing).TextColor(c.Theme().TextMuted)
+		ui.Textf(c, a.t("%d / %d · %.2f%% · 缺 %d", "%d / %d · %.2f%% · %d missing"), row.Covered, row.Total, row.Percent, row.Missing).TextColor(c.Theme().TextMuted)
 	})
 }
 
 func (a *appState) chooseCharset() {
+	title := a.t("导入 UTF-8 字表", "Import UTF-8 character set")
 	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.window, Title: "导入 UTF-8 字表"})
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.window, Title: title})
 		if err != nil {
-			a.window.Update(func() { a.charsetMessage = err.Error() })
+			a.window.Update(func() { a.charsetMessage = func() string { return a.errorText(err) } })
 			return
 		}
 		if len(paths) == 0 {
@@ -208,20 +217,23 @@ func (a *appState) chooseCharset() {
 		}
 		path := paths[0]
 		data, err := os.ReadFile(path)
-		if err != nil {
-			a.window.Update(func() { a.charsetMessage = fmt.Sprintf("%s: %v", path, err) })
-			return
+		var definition coverage.Definition
+		if err == nil {
+			definition, err = coverage.Parse(path, data)
 		}
-		definition, err := coverage.Parse(path, data)
 		a.window.Update(func() {
 			if err != nil {
-				a.charsetMessage = fmt.Sprintf("%s: %v", path, err)
+				a.charsetMessage = func() string { return fmt.Sprintf("%s: %s", path, a.errorText(err)) }
 				return
 			}
 			a.charsets = append(slices.DeleteFunc(a.charsets, func(item coverage.Definition) bool { return item.Source == path }), definition)
 			a.charsetRevision++
 			a.saveSettings()
-			a.charsetMessage = fmt.Sprintf("已导入 %s · %d 字", definition.Name, len([]rune(definition.Members)))
+			name, englishName := definition.Name, definition.EnglishName
+			count := len([]rune(definition.Members))
+			a.charsetMessage = func() string {
+				return fmt.Sprintf(a.t("已导入 %s · %d 字", "Imported %s · %d characters"), a.charsetName(name, englishName), count)
+			}
 		})
 	}()
 }
