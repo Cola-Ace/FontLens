@@ -10,7 +10,7 @@
 
 ## 下载
 
-在 [GitHub Releases](https://github.com/CopilotForge/FontLens/releases) 下载 `FontLens-vX.Y.Z-win-x64.exe`，双击即可运行，无需安装。中英文界面切换于 v0.5.0 发布后加入。
+在 [GitHub Releases](https://github.com/CopilotForge/FontLens/releases) 下载 `FontLens-vX.Y.Z-win-x64.exe`，双击即可运行，无需安装。自 v0.6.0 起可切换中英文界面。
 
 ## 功能
 

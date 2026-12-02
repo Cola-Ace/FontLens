@@ -30,15 +30,8 @@ Big5 与 HKSCS 分别统计基础字符集和香港增补字符集，二者有�
 
 KS X 1001 从 [Unicode KSC5601.TXT](https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/KSC/KSC5601.TXT) 中只取两个字节均在 A1–FE 的标准区域，保留 U+3164 韩文填充字符，排除 UHC 扩展区；其中含 2,350 个韩文音节。完整现代韩文音节另列 11,172 个码位。
 
-## 重新生成
+## 数据文件
 
-在项目根目录使用 Python 3.12：
-
-```powershell
-python scripts/generate-charsets.py
-python scripts/generate-charsets.py --check
-```
-
-脚本下载固定版本源文件至 `.cache/charsets/`，生成 `internal/coverage/data/` 下的 UTF-8 字表，并校验总数、通规序号、GB18030 级别包含关系和补充平面字符。`--check` 只比较数据。字表按码位排序，无 BOM、分隔符或结尾换行；空格、全角空格等正式成员按原码位保留。
+内置 UTF-8 字表保存在 `internal/coverage/data/`。字表按码位排序，无 BOM、分隔符或结尾换行。空格、全角空格等正式成员按原码位保留。可运行 `FontLens.exe --self-check` 校验内置字表的统计总数和覆盖结果。
 
 GB18030 的 14 个部首映射提取自 [ICU release-76-1 的 GB18030-2022 映射](https://github.com/unicode-org/icu/blob/release-76-1/icu4c/source/data/mappings/gb18030-2022.ucm)，其余分级范围按标准固定。已有 GB2312、GBK 数据保留原生成结果。数据许可及署名见 [第三方许可](../third_party/licenses/README.md)。

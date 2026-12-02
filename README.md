@@ -8,7 +8,7 @@ FontLens (字镜) is an offline font browser for **Windows 11 x64**. It uses Go 
 
 ## Download
 
-Download `FontLens-vX.Y.Z-win-x64.exe` from [GitHub Releases](https://github.com/CopilotForge/FontLens/releases) and double-click it to run. FontLens is portable and requires no installation. The Chinese and English interface toggle was added after v0.5.0.
+Download `FontLens-vX.Y.Z-win-x64.exe` from [GitHub Releases](https://github.com/CopilotForge/FontLens/releases) and double-click it to run. FontLens is portable and requires no installation. The language switch is available starting with v0.6.0.
 
 ## Features
 
