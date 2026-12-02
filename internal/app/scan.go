@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"fontlens/internal/fonts"
+	"fontlens/internal/localize"
 	"fontlens/internal/store"
 )
 
@@ -150,7 +151,8 @@ func (a *appState) refresh() {
 			system bool
 		}
 		batch := make([]scanFace, 0, 512)
-		var directories, messages []string
+		var directories []string
+		var messages []error
 		lastFlush := time.Now()
 		var lastRebuild time.Time
 		flush := func() {
@@ -197,7 +199,8 @@ func (a *appState) refresh() {
 			select {
 			case <-done:
 				batch = batch[:0]
-				directories, messages = directories[:0], messages[:0]
+				directories = directories[:0]
+				messages = messages[:0]
 				lastFlush = time.Now()
 			case <-ctx.Done():
 			}
@@ -220,8 +223,8 @@ func (a *appState) refresh() {
 			batch = append(batch, scanFace{face: face, id: id, system: system})
 			flushIfReady()
 		}
-		report := func(message string) {
-			messages = append(messages, message)
+		report := func(err error) {
+			messages = append(messages, err)
 			flushIfReady()
 		}
 		wanted := make(map[string]map[int]bool)
@@ -230,8 +233,8 @@ func (a *appState) refresh() {
 				wanted[path] = make(map[int]bool)
 			}
 			wanted[path][index] = true
-		}, func(err error) { report(err.Error()) }); err != nil && ctx.Err() == nil {
-			report("DirectWrite 系统字体枚举: " + err.Error())
+		}, report); err != nil && ctx.Err() == nil {
+			report(localize.Errorf("DirectWrite 系统字体枚举: %v", "DirectWrite system font enumeration: %v", err))
 		}
 		paths := make([]string, 0, len(wanted))
 		for path := range wanted {
@@ -244,7 +247,7 @@ func (a *appState) refresh() {
 			}
 			faces, err := reader.read(reader.lookup(path))
 			if err != nil {
-				report(fmt.Sprintf("%s: %v", path, err))
+				report(fmt.Errorf("%s: %w", path, err))
 				continue
 			}
 			for _, face := range faces {
@@ -270,7 +273,7 @@ func (a *appState) refresh() {
 			}, func(face fonts.Entry) {
 				enqueue(face, false)
 			}, func(path string, err error) {
-				report(fmt.Sprintf("%s: %v", path, err))
+				report(fmt.Errorf("%s: %w", path, err))
 			})
 			flush()
 		}

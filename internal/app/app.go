@@ -32,7 +32,7 @@ type appState struct {
 	detailGeneration  int
 	cancelDetails     context.CancelFunc
 	cancelCoverage    context.CancelFunc
-	detailError       string
+	detailError       error
 	detailLoading     *loadingHint
 	detailPending     *detailResult
 	leftWidth         float32
@@ -44,8 +44,10 @@ type appState struct {
 	renameName        string
 	charsets          []coverage.Definition
 	charsetRevision   int64
-	charsetMessage    string
+	charsetMessage    func() string
 	themeMode         int
+	language          string
+	languageOverride  string
 	scope             string
 	query             string
 	sortMode          int
@@ -58,7 +60,7 @@ type appState struct {
 	scopeCounts       map[string]int
 	rows              []fonts.Entry
 	dirs              map[string][]string
-	errors            []string
+	errors            []error
 	scanning          bool
 	cancelScan        context.CancelFunc
 	scanID            int
@@ -72,7 +74,7 @@ type appState struct {
 	coverageSplit     float32
 	previewText       string
 	previewPreset     string
-	customPreviewText string
+	customPreviewText *string
 	previewOverrides  map[string]string
 	previewSize       float32
 	previewLineHeight float32
@@ -82,7 +84,7 @@ type appState struct {
 	previewLoading    map[previewKey]*previewRequest
 	previewWanted     map[previewKey]bool
 	previewSlots      map[previewSlot]bool
-	previewErrors     map[previewKey]string
+	previewErrors     map[previewKey]error
 	compareIDs        []string
 	comparePage       bool
 	compareLimit      bool
@@ -91,7 +93,7 @@ type appState struct {
 	rawTable          fonts.Table
 	rawPages          *fonts.TablePages
 	rawData           []byte
-	rawError          string
+	rawError          error
 	rawLoading        *loadingHint
 	rawPage           int
 	store             *store.Store

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"fontlens/internal/localize"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -35,8 +36,8 @@ func (a *appState) sidebar(c *ui.Context) {
 			if c.Theme().Dark {
 				titleColor = ui.Hex("#ffffff")
 			}
-			ui.Text(c, "字体目录").TextColor(titleColor).Grow(1)
-			if ui.Button(c, "添加文件夹").Clicked() {
+			ui.Text(c, a.t("字体目录", "Font folders")).TextColor(titleColor).Grow(1)
+			if ui.Button(c, a.t("添加文件夹", "Add folder")).Clicked() {
 				a.chooseFolder()
 			}
 		})
@@ -71,13 +72,13 @@ func (a *appState) sidebar(c *ui.Context) {
 			rowHeight := float32(22)
 			switch node {
 			case "all":
-				label = "全部"
+				label = a.t("全部", "All fonts")
 				icon = "\ue8f1"
 			case "system":
-				label = "系统字体"
+				label = a.t("系统字体", "System fonts")
 				icon = "\ue8d2"
 			case "custom":
-				label = "自定义文件夹"
+				label = a.t("自定义文件夹", "Custom folders")
 			default:
 				label = a.folderName(node)
 				if isSource {
@@ -136,18 +137,18 @@ func (a *appState) sidebar(c *ui.Context) {
 			})
 			if node == "custom" {
 				row.ContextMenu(func(m *ui.Menu) {
-					if m.Item("添加文件夹…").Chosen() {
+					if m.Item(a.t("添加文件夹…", "Add folder…")).Chosen() {
 						a.chooseFolder()
 					}
 				})
 			} else if isSource {
 				row.ContextMenu(func(m *ui.Menu) {
-					if m.Item("重命名…").Chosen() {
+					if m.Item(a.t("重命名…", "Rename…")).Chosen() {
 						a.renameSource = node
 						a.renameName = a.folderName(node)
 						a.renameOpen = true
 					}
-					if m.Item("移除该文件夹").Chosen() {
+					if m.Item(a.t("移除该文件夹", "Remove folder")).Chosen() {
 						a.removeFolder(node)
 					}
 				})
@@ -159,31 +160,32 @@ func (a *appState) sidebar(c *ui.Context) {
 			a.table.ScrollTo(0, ui.Start)
 			a.saveSettings()
 		}
-		if ui.Button(c, "刷新").Clicked() {
+		if ui.Button(c, a.t("刷新", "Refresh")).Clicked() {
 			a.refresh()
 		}
 		if a.scanning {
-			ui.Text(c, "正在扫描…").TextColor(c.Theme().TextMuted)
-			if ui.Button(c, "取消扫描").Clicked() {
+			ui.Text(c, a.t("正在扫描…", "Scanning…")).TextColor(c.Theme().TextMuted)
+			if ui.Button(c, a.t("取消扫描", "Cancel scan")).Clicked() {
 				a.cancelScan()
 			}
 		}
-		if len(a.errors) > 0 && ui.Button(c, fmt.Sprintf("读取错误 (%d)", len(a.errors))).Clicked() {
+		if len(a.errors) > 0 && ui.Button(c, fmt.Sprintf(a.t("读取错误 (%d)", "Read errors (%d)"), len(a.errors))).Clicked() {
 			a.showErrors = !a.showErrors
 		}
 		if a.showErrors {
 			ui.Scroll(c).Height(160).MarginEnd(-sidePadding).PaddingEnd(sidePadding).Children(func() {
-				for _, message := range a.errors {
-					ui.Text(c, message).FontSize(12)
+				for _, err := range a.errors {
+					ui.Text(c, a.errorText(err)).FontSize(12)
 				}
 			})
 		}
-		themes := []string{"跟随系统", "浅色", "深色"}
-		if ui.Button(c, "主题："+themes[a.themeMode]).Clicked() {
+		themes := []string{a.t("主题：跟随系统", "Theme: System"), a.t("主题：浅色", "Theme: Light"), a.t("主题：深色", "Theme: Dark")}
+		if ui.Button(c, themes[a.themeMode]).Clicked() {
 			a.themeMode = (a.themeMode + 1) % len(themes)
 			a.applyTheme()
 			a.saveSettings()
 		}
+		ui.Button(c, a.t("English", "中文")).Tooltip(a.t("切换到英文", "Switch to Chinese")).OnClick(a.toggleLanguage)
 	})
 }
 
@@ -200,15 +202,15 @@ func (a *appState) folderName(path string) string {
 
 func (a *appState) renameFolderDialog(c *ui.Context) {
 	ui.Modal(c, &a.renameOpen, func() {
-		ui.Text(c, "重命名根文件夹").FontSize(18).Bold()
+		ui.Text(c, a.t("重命名根文件夹", "Rename root folder")).FontSize(18).Bold()
 		ui.Text(c, a.renameSource).TextColor(c.Theme().TextMuted).SingleLine().Tooltip(a.renameSource)
-		input := ui.TextInput(c, &a.renameName).Placeholder("文件夹显示名称").Width(360).AutoFocus()
+		input := ui.TextInput(c, &a.renameName).Placeholder(a.t("文件夹显示名称", "Folder display name")).Width(360).AutoFocus()
 		name := strings.TrimSpace(a.renameName)
 		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c, "取消").Clicked() {
+			if ui.Button(c, a.t("取消", "Cancel")).Clicked() {
 				a.renameOpen = false
 			}
-			if ui.PrimaryButton(c, "保存").Disabled(name == "").Clicked() || (input.Submitted() && name != "") {
+			if ui.PrimaryButton(c, a.t("保存", "Save")).Disabled(name == "").Clicked() || (input.Submitted() && name != "") {
 				if a.sourceNames == nil {
 					a.sourceNames = make(map[string]string)
 				}
@@ -231,11 +233,12 @@ func (a *appState) removeFolder(path string) {
 }
 
 func (a *appState) chooseFolder() {
+	title := a.t("添加字体文件夹", "Add font folder")
 	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.window, Title: "添加字体文件夹", Directory: true})
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.window, Title: title, Directory: true})
 		a.window.Update(func() {
 			if err != nil {
-				a.errors = append(a.errors, err.Error())
+				a.errors = append(a.errors, err)
 				return
 			}
 			for _, path := range paths {
@@ -249,7 +252,7 @@ func (a *appState) addFolder(input string) {
 	path := strings.TrimSpace(input)
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
-		a.errors = append(a.errors, "文件夹不可访问: "+path)
+		a.errors = append(a.errors, localize.Errorf("文件夹不可访问: %s", "Folder unavailable: %s", path))
 		return
 	}
 	path, _ = filepath.Abs(path)

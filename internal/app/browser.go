@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"fontlens/internal/fonts"
+	"fontlens/internal/localize"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/sys/windows"
@@ -230,13 +231,13 @@ func (a *appState) browser(c *ui.Context, width float32) {
 	}
 	ui.Column(c).Fill().Padding(padding).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
-			if ui.SearchField(c, &a.query).Placeholder("搜索字体全名、家族名或文件名").Grow(1).Changed() {
+			if ui.SearchField(c, &a.query).Placeholder(a.t("搜索字体全名、家族名或文件名", "Search by font name, family, or file name")).Grow(1).Changed() {
 				a.rebuild()
 			}
-			if ui.Button(c, fmt.Sprintf("对比 (%d)", len(a.compareIDs))).Clicked() && len(a.compareIDs) >= 2 {
+			if ui.Button(c, fmt.Sprintf(a.t("对比 (%d)", "Compare (%d)"), len(a.compareIDs))).Clicked() && len(a.compareIDs) >= 2 {
 				a.comparePage = true
 			}
-			filterLabel := "全部格式"
+			filterLabel := a.t("全部格式", "All formats")
 			if a.format != "" {
 				filterLabel = a.format
 			}
@@ -244,7 +245,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 				for _, format := range []string{"", "TTF", "OTF", "TTC", "OTC", "WOFF", "WOFF2"} {
 					label := format
 					if label == "" {
-						label = "全部格式"
+						label = a.t("全部格式", "All formats")
 					}
 					if menu.Item(label).Checked(a.format == format).Chosen() && a.format != format {
 						a.format = format
@@ -255,17 +256,17 @@ func (a *appState) browser(c *ui.Context, width float32) {
 			})
 		})
 		if a.compareLimit {
-			ui.Text(c, "最多选择 4 款字体进行对比").TextColor(c.Theme().TextMuted)
+			ui.Text(c, a.t("最多选择 4 款字体进行对比", "Select up to 4 fonts to compare")).TextColor(c.Theme().TextMuted)
 		}
 		a.previewToolbar(c)
 		if len(a.rows) == 0 && (a.query != "" || a.format != "") {
 			ui.Column(c).Grow(1).Gap(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				message := "没有匹配的字体"
+				message := a.t("没有匹配的字体", "No matching fonts")
 				if a.scanning {
-					message = "正在扫描，暂未找到匹配的字体"
+					message = a.t("正在扫描，暂未找到匹配的字体", "Scanning for matching fonts…")
 				}
 				ui.Text(c, message).TextColor(c.Theme().TextMuted)
-				if ui.Button(c, "清除筛选").Clicked() {
+				if ui.Button(c, a.t("清除筛选", "Clear filters")).Clicked() {
 					a.query, a.format = "", ""
 					a.rebuild()
 					a.table.ScrollTo(0, ui.Start)
@@ -291,31 +292,31 @@ func (a *appState) browser(c *ui.Context, width float32) {
 			face := a.rows[row]
 			a.selectedID = face.ID()
 			family := face.Family
-			if m.Item("复制 Family Name").Disabled(family == "").Chosen() {
+			if m.Item(a.t("复制 Family Name", "Copy family name")).Disabled(family == "").Chosen() {
 				mygo.Clipboard.WriteText(family)
 			}
-			if m.Item("复制字体文件").Chosen() {
+			if m.Item(a.t("复制字体文件", "Copy font file")).Chosen() {
 				if err := mygo.Clipboard.WriteFiles(face.Path); err != nil {
-					a.errors = append(a.errors, "复制字体文件失败: "+err.Error())
+					a.errors = append(a.errors, localize.Errorf("复制字体文件失败: %v", "Could not copy font file: %v", err))
 					a.showErrors = true
 				}
 			}
-			if m.Item("打开该字体所在目录").Chosen() {
+			if m.Item(a.t("打开该字体所在目录", "Show font in File Explorer")).Chosen() {
 				if err := revealFontFile(face.Path); err != nil {
-					a.errors = append(a.errors, "定位字体文件失败: "+err.Error())
+					a.errors = append(a.errors, localize.Errorf("定位字体文件失败: %v", "Could not locate font file: %v", err))
 					a.showErrors = true
 				}
 			}
 		}
-		sortTitle := "Name（字体名称）"
+		sortTitle := a.t("Name（字体名称）", "Name")
 		if a.sortMode == 0 {
-			sortTitle += " · 原始顺序"
+			sortTitle += a.t(" · 原始顺序", " · Original order")
 		}
 		nameWidth := max(120, defaultNameWidth+(width-defaultCenterWidth)/2)
 		columns := []ui.TableColumn{
-			{Title: "对比", Width: 52},
+			{Title: a.t("对比", "Compare"), ID: "compare", Width: 88},
 			{Title: sortTitle, ID: "name", Width: nameWidth, Sortable: true},
-			{Title: "预览（Family Name）", ID: "preview"},
+			{Title: a.t("预览（Family Name）", "Preview (Family Name)"), ID: "preview"},
 			{ID: "scrollbar", Width: padding, Fixed: true},
 		}
 		listTheme := *c.Theme()
@@ -353,7 +354,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 					} else if column == 1 {
 						ui.Text(c, face.DisplayName()).SingleLine().Padding(8, 4)
 					} else if face.Family == "" {
-						ui.Text(c, "Family Name 未提供").TextColor(c.Theme().TextMuted).SingleLine()
+						ui.Text(c, a.t("Family Name 未提供", "Family Name unavailable")).TextColor(c.Theme().TextMuted).SingleLine()
 					} else {
 						a.previewTextView(c, face, face.Family, a.previewSize, 0, max(44, int(math.Ceil(float64(a.previewSize*1.4)))))
 					}
@@ -367,7 +368,7 @@ func (a *appState) browser(c *ui.Context, width float32) {
 						err = windows.ShellExecute(0, nil, path, nil, nil, windows.SW_SHOWNORMAL)
 					}
 					if err != nil {
-						a.errors = append(a.errors, "打开字体文件失败: "+err.Error())
+						a.errors = append(a.errors, localize.Errorf("打开字体文件失败: %v", "Could not open font file: %v", err))
 						a.showErrors = true
 					}
 				}

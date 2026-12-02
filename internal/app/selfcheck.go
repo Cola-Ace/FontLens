@@ -41,6 +41,9 @@ func selfCheck(fontPath, sample string) error {
 	if err := checkPreviewCache(); err != nil {
 		return err
 	}
+	if err := checkLanguageDefaults(); err != nil {
+		return err
+	}
 	for _, preset := range preview.Presets {
 		if strings.ContainsAny(preset.Text, "\r\n") {
 			return fmt.Errorf("preview preset %s contains a line break", preset.Label)
@@ -140,6 +143,40 @@ func (c *cancelCheckContext) Err() error {
 		return context.Canceled
 	}
 	c.checks--
+	return nil
+}
+
+func checkLanguageDefaults() error {
+	for _, test := range []struct {
+		preferred []string
+		language  string
+		sample    string
+	}{
+		{[]string{"zh-Hans-CN"}, chinese, "字体预览 FontLens 123"},
+		{[]string{"zh-TW"}, chinese, "字体预览 FontLens 123"},
+		{[]string{"en-US", "zh-CN"}, english, defaultEnglishPreview},
+		{[]string{"ja-JP", "zh-CN"}, english, defaultEnglishPreview},
+		{nil, english, defaultEnglishPreview},
+	} {
+		a := appState{language: defaultLanguage(test.preferred)}
+		a.selectPreviewPreset(customPreviewPreset)
+		if a.language != test.language || a.previewText != test.sample {
+			return fmt.Errorf("language defaults for %v: %s, %q", test.preferred, a.language, a.previewText)
+		}
+	}
+	a := appState{language: chinese, customPreviewText: new(""), previewOverrides: map[string]string{"English": "Edited preset"}}
+	a.selectPreviewPreset(customPreviewPreset)
+	a.language = english
+	a.selectPreviewPreset(a.previewPreset)
+	if a.previewText != "" {
+		return fmt.Errorf("language switch overwrote the empty custom preview")
+	}
+	a.selectPreviewPreset("English")
+	a.language = chinese
+	a.selectPreviewPreset(a.previewPreset)
+	if a.previewText != "Edited preset" {
+		return fmt.Errorf("language switch changed the edited preset")
+	}
 	return nil
 }
 
@@ -360,7 +397,7 @@ func checkPreviewCache() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	app.previewLoading[pending] = &previewRequest{cancel: cancel}
-	app.previewErrors = map[previewKey]string{key: "old error"}
+	app.previewErrors = map[previewKey]error{key: errors.New("old error")}
 	updated.FullName = "Cached"
 	duplicate := updated
 	duplicate.Path = "duplicate.ttf"

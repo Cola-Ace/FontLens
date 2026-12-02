@@ -18,7 +18,7 @@ func Run() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--self-check" {
 		fontPath := ""
-		sample := "FontLens 123"
+		sample := defaultEnglishPreview
 		if len(os.Args) > 2 {
 			fontPath = os.Args[2]
 		}
@@ -34,19 +34,22 @@ func Run() {
 	if os.Getenv("MYGO_GPU") == "" {
 		os.Setenv("MYGO_GPU", "0")
 	}
-	app := &appState{leftWidth: defaultLeftWidth, centerWidth: defaultCenterWidth, coverageSplit: 50, scope: "all", selectedRow: -1, previewText: "FontLens 123", previewPreset: "自定义", customPreviewText: "FontLens 123", previewSize: 30, previewLineHeight: 1.5}
+	app := &appState{leftWidth: defaultLeftWidth, centerWidth: defaultCenterWidth, coverageSplit: 50, scope: "all", selectedRow: -1, previewPreset: customPreviewPreset, previewSize: 30, previewLineHeight: 1.5}
+	app.language = defaultLanguage(mygo.App.PreferredLanguages())
 	app.sortMode = 1
 	app.tableSort = ui.SortOrder{Column: "name"}
 	app.sortSeen = app.tableSort
 	app.tree.Open.Add("all")
 	app.tree.Open.Add("custom")
 	app.loadSettings()
+	app.selectPreviewPreset(app.previewPreset)
+	mygo.App.SetLanguages(app.language)
 	app.applyTheme()
 	if path := settingsPath(); path != "" {
 		var err error
 		app.store, err = store.Open(filepath.Join(filepath.Dir(path), "index.db"))
 		if err != nil {
-			log.Printf("索引缓存不可用: %v", err)
+			log.Printf(app.t("索引缓存不可用: %v", "Font index cache unavailable: %v"), err)
 		}
 	}
 	mygo.App.WhenReady(func() {

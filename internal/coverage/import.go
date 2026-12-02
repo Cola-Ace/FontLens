@@ -1,26 +1,29 @@
 package coverage
 
 import (
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"fontlens/internal/localize"
 )
 
 type Definition struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	Source  string `json:"source"`
-	Members string `json:"members"`
+	Name        string `json:"name"`
+	EnglishName string `json:"englishName,omitempty"`
+	Version     string `json:"version"`
+	Source      string `json:"source"`
+	Members     string `json:"members"`
 }
 
 func Parse(name string, data []byte) (Definition, error) {
 	if !utf8.Valid(data) {
-		return Definition{}, fmt.Errorf("字表必须是 UTF-8 编码")
+		return Definition{}, localize.Errorf("字表必须是 UTF-8 编码", "Character set file must be UTF-8")
 	}
 	content := strings.TrimPrefix(string(data), "\ufeff")
-	definition := Definition{Name: strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)), Source: name}
+	baseName := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
+	definition := Definition{Name: baseName, Source: name}
 	declared := -1
 	if strings.HasPrefix(content, "---\n") || strings.HasPrefix(content, "---\r\n") {
 		lines := strings.Split(content, "\n")
@@ -50,17 +53,20 @@ func Parse(name string, data []byte) (Definition, error) {
 					var err error
 					declared, err = strconv.Atoi(value)
 					if err != nil || declared < 0 {
-						return Definition{}, fmt.Errorf("字表声明数量无效: %s", value)
+						return Definition{}, localize.Errorf("字表声明数量无效: %s", "Invalid declared character count: %s", value)
 					}
 				}
 			} else if inName && (key == "zhs" || key == "en") && value != "" {
-				if key == "zhs" || definition.Name == strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)) {
+				if key == "en" {
+					definition.EnglishName = value
+				}
+				if key == "zhs" || definition.Name == baseName {
 					definition.Name = value
 				}
 			}
 		}
 		if end < 0 {
-			return Definition{}, fmt.Errorf("YAML Front Matter 缺少结束分隔线")
+			return Definition{}, localize.Errorf("YAML Front Matter 缺少结束分隔线", "YAML front matter is missing its closing delimiter")
 		}
 		content = strings.Join(lines[end+1:], "\n")
 	}
@@ -76,10 +82,10 @@ func Parse(name string, data []byte) (Definition, error) {
 		}
 	}
 	if len(seen) == 0 {
-		return Definition{}, fmt.Errorf("字表没有字符")
+		return Definition{}, localize.Errorf("字表没有字符", "Character set file contains no characters")
 	}
 	if declared >= 0 && declared != len(seen) {
-		return Definition{}, fmt.Errorf("字表声明 %d 字，实际去重后 %d 字", declared, len(seen))
+		return Definition{}, localize.Errorf("字表声明 %d 字，实际去重后 %d 字", "Declared %d characters, found %d unique characters", declared, len(seen))
 	}
 	definition.Members = members.String()
 	return definition, nil
