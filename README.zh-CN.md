@@ -6,7 +6,7 @@
 
 字镜是面向 **Windows 11 x64** 的离线字体浏览工具，以 Go 和 MyGo 构建原生界面，通过 DirectWrite 排版、Direct2D 绘制字体预览。Windows 10 x64 的兼容性尚未验证。
 
-![字镜简体中文界面，使用简体中文预设预览梦源黑体 SC W27](docs/screenshots/fontlens-zh-CN.jpg)
+![字镜简体中文界面，使用简体中文预设预览梦源黑体 SC W27](docs/screenshots/fontlens-zh-CN.png)
 
 ## 下载
 
