@@ -6,7 +6,7 @@
 
 字镜是面向 **Windows 11 x64** 的离线字体浏览工具，以 Go 和 MyGo 构建原生界面，通过 DirectWrite 排版、Direct2D 绘制字体预览。Windows 10 x64 的兼容性尚未验证。
 
-![字镜简体中文界面，使用简体中文预设预览梦源黑体 SC W27](resources/screenshots/fontlens-zh-CN.jpg)
+![字镜简体中文界面，使用简体中文预设预览梦源黑体 SC W27](docs/screenshots/fontlens-zh-CN.jpg)
 
 ## 下载
 
@@ -26,7 +26,7 @@
 2. 选择字体行查看详情和覆盖统计，双击打开字体文件。通过右键菜单可复制家族名、复制字体文件以便粘贴到其他目录，或在文件资源管理器中定位并选中字体文件。
 3. 勾选 2–4 行后点击「对比」，使用同一文案并排查看。
 
-首次启动时，Windows 的首选语言为中文则显示简体中文，其他情况下显示英文。点击侧栏底部的「English」或「中文」即可切换。更多操作见 [使用指南](docs/USER.md)。
+首次启动时，Windows 的首选语言为中文则显示简体中文，其他情况下显示英文。点击侧栏底部的「English」或「中文」即可切换。更多操作见 [使用指南](docs/USER.zh-CN.md)。
 
 浏览、预览和覆盖统计均可离线使用。字镜仅读取字体文件，移除来源只会将其从浏览列表中移除。设置保存在 `%LocalAppData%\FontLens\settings.json`，SQLite 索引与覆盖缓存保存在同目录的 `index.db`。
 
@@ -73,6 +73,6 @@ go tool mygo vet
 
 ## 数据与许可
 
-项目源码采用 [MIT 许可证](LICENSE)。内置字表保存在 `internal/coverage/data/`。GB18030 实现级别 3 包含 2024 年修改单。Unicode 17.0 区块的分母排除未分配、代理和私用码位，私用区单列。版本、计数口径和数据来源见 [内置字表](docs/CHARSETS.md)。
+项目源码采用 [MIT 许可证](LICENSE)。内置字表保存在 `internal/coverage/data/`。GB18030 实现级别 3 包含 2024 年修改单。Unicode 17.0 区块的分母排除未分配、代理和私用码位，私用区单列。版本、计数口径和数据来源见 [内置字表](docs/CHARSETS.zh-CN.md)。
 
-文学文案的原作和出处见 [预览文案出处](docs/PREVIEW_TEXTS.md)，依赖和数据许可见 [第三方许可](third_party/licenses/README.md)。
+文学文案的原作和出处见 [预览文案出处](docs/PREVIEW_TEXTS.zh-CN.md)，依赖和数据许可见 [第三方许可](third_party/licenses/README.md)。

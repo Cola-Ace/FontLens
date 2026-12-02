@@ -1,49 +1,49 @@
-# 字镜 · FontLens
+# FontLens user guide
 
-看字样，查字体，知覆盖。
+English · [简体中文](USER.zh-CN.md)
 
-## 浏览字体
+## Browse fonts
 
-首次启动时，如果 Windows 的首选语言为中文，字镜会显示简体中文界面，其他情况下显示英文。点击侧栏底部的「English」或「中文」可即时切换，选择会在下次启动时恢复。
+On first launch, FontLens uses Simplified Chinese if Chinese is the first preferred language in Windows, and English otherwise. Click **English** or **中文** at the bottom of the sidebar to switch immediately. FontLens restores your choice on the next launch.
 
-启动后在左侧选择“全部”或“系统字体”。系统字体通过 DirectWrite 枚举，包含当前用户安装的字体。点击侧栏顶部的“添加文件夹”并选择目录，即可递归读取其中的字体。也可在“自定义文件夹”的右键菜单中选择“添加文件夹…”。目录树右侧显示字体数量；有子文件夹的节点显示展开箭头，没有子文件夹的节点可直接选择。展开自定义目录并选择节点，可查看该目录及子目录中的字体面。右键点击来源文件夹，选择“移除该文件夹”可移除索引来源，不会删除字体文件。
+Choose **All fonts** or **System fonts** in the sidebar. FontLens uses DirectWrite to enumerate system fonts, including fonts installed for the current user. Click **Add folder** to scan a folder and its subfolders, or right-click **Custom folders** to find the same action. The folder tree shows the number of fonts next to each node. Expand a folder to browse its children, or select it to list the faces in that folder and its subfolders. Use **Remove folder** from the context menu to remove a source from the index. The font files stay on disk.
 
-添加的根文件夹使用带房屋标记的实心图标和加粗名称，下方显示完整路径；子文件夹使用描边图标。右键根文件夹选择“重命名…”，输入显示名称后点击“保存”或按 Enter，名称会在下次启动时恢复，磁盘目录路径保持不变。
+Added root folders have a solid folder icon with a house symbol and a bold label, with the full path below. Subfolders have an outlined icon. To change a root folder's label, right-click it, choose **Rename…**, enter a display name, and click **Save** or press Enter. FontLens saves the label and continues to use the original folder path.
 
-侧栏“主题”按钮在跟随系统、浅色和深色之间切换，选择会在下次启动时恢复。
+Use the **Theme** button in the sidebar to cycle through the system, light, and dark themes. FontLens restores the selected theme on the next launch.
 
-拖动分隔线可调整侧栏、字体列表和详情栏的宽度；字符集支持页也可调整左右区域比例。退出后再次启动会恢复上次调整的宽度，包括字体列表的列宽。
+Drag the dividers to resize the sidebar, font list, or details pane. You can also resize the two panes on the **Character set support** page. FontLens restores those widths and the font list's column widths on the next launch.
 
-中间列表每行代表一个字体面。当前目录和格式范围内，全名相同的字体只显示首次扫描到的一份，比较时忽略大小写和首尾空白。不同字重或样式的全名不同，分别显示。侧栏数量也按各来源和目录内的全名去重。
+Each row in the font list represents a font face. Within the current folder and format filter, FontLens shows the first face found for each full name, ignoring case and surrounding whitespace. Weights and styles with distinct full names appear separately. The sidebar counts distinct full names within each source or folder.
 
-名称列依次选择简体中文家族名、其他中文家族名、可用的其他语言家族名、字体全名和文件名。列表默认按显示的名称升序排列。点击 Name 表头可在名称升序、名称降序和原始顺序之间切换，每次切换都会回到列表顶部。
+The **Name** column uses the first available value in this order, starting with the Simplified Chinese family name, followed by another Chinese family name, a family name in another language, the full name, and the file name. The list starts in ascending order by displayed name. Click **Name** to cycle through ascending, descending, and original order. Each change scrolls back to the top.
 
-右侧字样列使用该面的实际字体绘制固定的 Family Name，优先采用英文家族名，其次是简体中文家族名。工具条可调整字号。字体预览中的缺字位置留空，其余文字正常显示，不使用其他字体补字。
+The **Preview (Family Name)** column draws the family name using the exact face, with a preference for the English name followed by the Simplified Chinese name. Use the preview toolbar to adjust the font size. Missing glyphs appear as blanks.
 
-搜索框匹配字体全名、字体中记录的各语言家族名和文件名。输入部分名称即可搜索，忽略大小写，文件名可带扩展名。打开格式菜单可直接选择文件类型。没有匹配结果时，点击“清除筛选”可清空搜索词和格式条件，回到当前目录的字体列表。搜索和格式筛选不会改变左侧目录数量。
+Search matches the full name, family names recorded in the font in any language, and the file name. It accepts partial names, ignores case, and accepts file names with extensions. Use the format menu to filter by file type. If the list has no matches, click **Clear filters** to clear both the search text and format filter. Sidebar counts show the totals for each folder regardless of the filters.
 
-右键点击字体行可进行以下操作。
+Right-click a font row for these actions.
 
-- **复制 Family Name**。复制字样列使用的家族名。字体未提供家族名时，该菜单项不可用。
-- **复制字体文件**。在文件资源管理器的目标文件夹中粘贴原始字体文件。对于 TTC、OTC 集合，复制的是整个集合文件。
-- **打开该字体所在目录**。在文件资源管理器中打开目录并选中对应的字体文件，系统字体也可定位。
+- **Copy family name** copies the name used in the preview column when the font supplies one.
+- **Copy font file** lets you paste the original file into a target folder in File Explorer. For TTC and OTC files, this copies the entire collection.
+- **Show font in File Explorer** opens the containing folder and selects the font file. It also works for system fonts.
 
-勾选 2–4 款字体后点击“对比”，可在独立视图中并排查看同一文案。对比视图中的文案、预设、字号和行距与浏览页共用。点击“返回浏览”可保留原来的筛选与选择。
+Check 2–4 faces and click **Compare** to preview them side by side with the same text. The comparison and browser share the text, preset, size, and line spacing. Click **Back to browser** to return to the previous filters and selection.
 
-选择预设后，可在输入框中修改文案。选择“自定义”可使用单独的文案，默认随界面语言显示中文或英文。切换界面语言时会保留手动输入的文案。点击“恢复默认文案”即可还原当前预设或自定义文案的默认值。程序会记住上次的选择、各语言的修改和自定义文案，重启后自动恢复。内置文案均为单行，预览按可用宽度自动折行。出处见 [预览文案出处](PREVIEW_TEXTS.md)。
+Choose a preset and edit its text in the input field, or select **Custom** to use a separate sample. The default custom text follows the interface language. Switching languages preserves your edits. Click **Reset text** to restore the default for the current preset or custom sample. FontLens restores the selected preset, edits for each preset, and custom text on the next launch. Built-in samples are single lines that wrap to fit the preview. See [Preview text sources](PREVIEW_TEXTS.md) for credits.
 
-## 查看字体信息
+## Inspect font details
 
-选择列表中的字体面后，右侧先显示全名、Family Name 和字样，下方是样式、格式、集合面序号、字形数和 Unicode 映射码位数。展开“文件信息”可查看路径、文件大小、修改时间、PostScript 名和采用的 cmap。继续向下滚动可查看名称记录和表目录。表目录列出长度、偏移和字体记录的 checksum；点击表可分页查看原始十六进制数据。TTF、OTF、TTC、OTC、WOFF 与 WOFF2 文件均按字体面读取，Web 字体在内存中解包，偏移指向解包后的数据。
+Select a face to see its full name, family name, sample, style, format, face number in the collection, glyph count, and count of mapped Unicode code points. Expand **File information** for the path, file size, modification time, PostScript name, and selected `cmap`. Scroll down for name records and the table directory. Each table shows its length, offset, and recorded checksum. Select a table to page through its raw bytes in hexadecimal. FontLens reads TTF, OTF, TTC, OTC, WOFF, and WOFF2 by face. It unpacks Web fonts in memory and shows offsets into the unpacked data.
 
-可变字体会显示命名实例和各轴范围。点击实例或拖动轴滑块、输入数值，列表字样、详情预览与对比视图会按当前轴值更新；“恢复默认轴值”返回字体声明的默认坐标。
+For variable fonts, FontLens shows named instances and axis ranges. Choose an instance, drag an axis slider, or enter a value to update the family-name, details, and comparison previews. Click **Reset axes** to restore the font's declared default coordinates.
 
-字符集覆盖显示 GB2312、GBK、GB18030-2022 三个实现级别的汉字及部首、2013 年通用规范汉字表及三级分表、Big5、HKSCS-2016、日文 JIS X 0208/0213、韩文 KS X 1001 与完整现代韩文音节的已覆盖数、总数、百分比和缺字数。GB18030 级别 3 包含 2024 年修改单。统计只计算所选 Unicode `cmap` 中映射到非零 glyph ID 的码位；各字表的版本、分母和来源见 [内置字表](CHARSETS.md)。
+**Character set coverage** shows the covered count, total count, percentage, and missing count for GB2312, GBK, all three GB18030-2022 levels, the 2013 Table of General Standard Chinese Characters and its three levels, Big5, HKSCS-2016, JIS X 0208/0213, KS X 1001, and the complete set of modern Hangul syllables. GB18030 level 3 includes the 2024 amendment. FontLens counts code points that map to a nonzero glyph ID in the selected Unicode `cmap`. See [Built-in character sets](CHARSETS.md) for versions, totals, and sources.
 
-右栏的覆盖列表完整展开，可切换到 Unicode 17.0 区块并搜索统计项。“字符集支持”提供字表与区块并排视图。区块分母只含已分配字符，私用区单列。
+In the details pane, use the coverage selector to switch to Unicode 17.0 blocks and **Search coverage** to find entries. Open **Character set support** to view character sets and blocks side by side. Block totals count assigned characters. Private-use areas appear separately.
 
-在“字符集支持”页点击“导入 UTF-8 字表”可选择 UTF-8 文本字表，或带 YAML Front Matter 的逐行字符文件。程序按码位去重；若文件的 `count` 声明与实际数量不符，导入处会显示错误。导入数据保存在本地设置中，随后所选字体的覆盖统计会重新计算。
+On the **Character set support** page, click **Import UTF-8 character set** to choose a UTF-8 text file or a character list with YAML front matter. FontLens deduplicates code points and reports an error if the declared `count` differs from the resulting total. It saves imported sets in local settings and recalculates coverage for the selected face.
 
-## 本地数据
+## Local data
 
-字体文件只被读取。来源、当前目录、目录展开状态和导入字表保存在 `%LocalAppData%\FontLens\settings.json`，字体索引与覆盖缓存保存在同目录的 `index.db`。浏览和统计无需网络连接。
+FontLens reads font files and keeps its own data under `%LocalAppData%\FontLens\`. It saves source folders, the current scope, expanded folders, and imported character sets in `settings.json`. The SQLite font index and coverage cache live in `index.db`. Browsing and coverage work offline.

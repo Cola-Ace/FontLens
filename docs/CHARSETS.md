@@ -1,37 +1,39 @@
-# 内置字表
+# Built-in character sets
 
-字符集覆盖按 Unicode 码位去重，检查字体 Unicode `cmap` 是否映射到非零 glyph ID。下表数据随程序内置，浏览字体时无需下载。
+English · [简体中文](CHARSETS.zh-CN.md)
 
-| 字表 | 版本及统计范围 | 码位数 |
+FontLens deduplicates each character set by Unicode code point and checks whether the font's Unicode `cmap` maps each member to a nonzero glyph ID. The character sets ship with the application.
+
+| Character set | Version and coverage scope | Code points |
 | --- | --- | ---: |
-| GB2312 汉字集 | Python 3.12 `gb2312` 映射中的汉字 | 6,763 |
-| GBK 汉字集 | Python 3.12 `gbk` 映射中的汉字 | 20,923 |
-| GB18030 级别 1 | GB 18030-2022，汉字及部首 | 27,584 |
-| GB18030 级别 2 | 级别 1 加通规表中额外的 196 字 | 27,780 |
-| GB18030 级别 3 | GB 18030-2022 含 2024 年第 1 号修改单，97,680 个汉字及 228 个部首 | 97,908 |
-| 通用规范汉字表 | 2013，全部 | 8,105 |
-| 通用规范汉字表一级 | 2013，序号 1–3500 | 3,500 |
-| 通用规范汉字表二级 | 2013，序号 3501–6500 | 3,000 |
-| 通用规范汉字表三级 | 2013，序号 6501–8105 | 1,605 |
-| Big5 | Python 3.12 `big5` 双字节映射，含非汉字 | 13,706 |
-| HKSCS | HKSCS-2016 增补字符，含非汉字及 2018 年映射修订 | 5,033 |
-| 日文 JIS X 0208 | 1990，Unicode 映射表 v2.0 | 6,879 |
-| 日文 JIS X 0213 | 2004，Project X0213 标准映射，2009-05-03 | 11,209 |
-| 韩文 KS X 1001 | 1992（原 KS C 5601），Unicode 映射表 v1.1 | 8,224 |
-| 韩文音节 | Unicode 17.0，U+AC00–U+D7A3 | 11,172 |
+| GB2312 Han characters | Han characters in Python 3.12's `gb2312` mapping | 6,763 |
+| GBK Han characters | Han characters in Python 3.12's `gbk` mapping | 20,923 |
+| GB18030 level 1 | GB 18030-2022, Han characters and radicals | 27,584 |
+| GB18030 level 2 | Level 1 plus 196 additional characters from the Table of General Standard Chinese Characters | 27,780 |
+| GB18030 level 3 | GB 18030-2022 with Amendment No. 1 of 2024, comprising 97,680 Han characters and 228 radicals | 97,908 |
+| Table of General Standard Chinese Characters | 2013, all levels | 8,105 |
+| Table of General Standard Chinese Characters, level 1 | 2013, entries 1–3500 | 3,500 |
+| Table of General Standard Chinese Characters, level 2 | 2013, entries 3501–6500 | 3,000 |
+| Table of General Standard Chinese Characters, level 3 | 2013, entries 6501–8105 | 1,605 |
+| Big5 | Python 3.12's two-byte `big5` mapping, including non-Han characters | 13,706 |
+| HKSCS | HKSCS-2016 supplementary characters, including non-Han characters and the 2018 mapping revision | 5,033 |
+| Japanese JIS X 0208 | 1990, Unicode mapping table v2.0 | 6,879 |
+| Japanese JIS X 0213 | 2004, Project X0213 standard mapping dated May 3, 2009 | 11,209 |
+| Korean KS X 1001 | 1992, formerly KS C 5601, Unicode mapping table v1.1 | 8,224 |
+| Hangul syllables | Unicode 17.0, U+AC00–U+D7A3 | 11,172 |
 
-GB18030 三个级别逐级包含；其分母只含相应级别的汉字和部首。级别 1 使用原版标准的 U+3400–U+4DB5、U+4E00–U+9FEF、12 个兼容汉字和双字节部分的 14 个部首。2024 年修改单新增的 9,793 个汉字全部计入级别 3。原版级别 3 的 88,115 个汉字及部首加上这些新增字符，即当前的 97,908 个码位。实现级别及修改单依据见 [Unicode 对 2022 版的说明](https://www.unicode.org/L2/L2022/22274-disruptive-changes.pdf)、[修改单编码范围](https://www.unicode.org/L2/L2023/23271-gb18030-2022-amd-draft3.pdf)和[赛西认证修改单执行通知](https://www.cc.cesi.cn/news/show-4889.aspx)。
+Each GB18030 level includes the preceding levels and counts only Han characters and radicals. Level 1 uses U+3400–U+4DB5 and U+4E00–U+9FEF from the original standard, 12 compatibility ideographs, and 14 radicals from the two-byte mappings. Level 3 adds all 9,793 Han characters from the 2024 amendment to the original level 3 total of 88,115, giving 97,908 code points. See the [Unicode discussion of the 2022 edition](https://www.unicode.org/L2/L2022/22274-disruptive-changes.pdf), [amendment encoding ranges](https://www.unicode.org/L2/L2023/23271-gb18030-2022-amd-draft3.pdf), and [CESI certification implementation notice](https://www.cc.cesi.cn/news/show-4889.aspx).
 
-通规表的三个级别互不重叠，“全部”为三者并集。字符及序号提取自固定版本 [Unicode 17.0 Unihan](https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip) 的 `kTGH` 属性，对应 [2013 年《通用规范汉字表》](https://www.gov.cn/gzdt/att/att/site1/20130819/tygfhzb.pdf)。
+The three levels of the Table of General Standard Chinese Characters are disjoint. The full set is their union. FontLens uses the characters and entry numbers in the `kTGH` property of [Unicode 17.0 Unihan](https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip), which correspond to the [2013 Table of General Standard Chinese Characters](https://www.gov.cn/gzdt/att/att/site1/20130819/tygfhzb.pdf).
 
-Big5 与 HKSCS 分别统计基础字符集和香港增补字符集，二者有重叠。Big5 映射的 13,710 个编码位置去重后为 13,706 个码位；使用 [CPython 3.12 的映射](https://github.com/python/cpython/blob/v3.12.5/Modules/cjkcodecs/mappings_tw.h)，不包含 CP950 或 WHATWG 的其他扩展。HKSCS 来自[香港特区政府数字政策办公室通过 DATA.GOV.HK 提供的开放数据](https://data.gov.hk/en-data/dataset/hk-dpo-dpo_hp-hong-kong-supplementary-character-set-related-information)，使用其 [JSON](https://www.digitalpolicy.gov.hk/open_data/ccli/HKSCS2016.json) 中的全部 5,033 个 `codepoint`。该数据已将 H-8FA8 从 U+2F9B2 修订至 U+270F0，未加入 2019 年以后的新增字符。
+FontLens counts the base Big5 set and the Hong Kong supplementary set separately. Their coverage can overlap. The 13,710 positions in the [CPython 3.12 Big5 mapping](https://github.com/python/cpython/blob/v3.12.5/Modules/cjkcodecs/mappings_tw.h) yield 13,706 unique code points and exclude CP950 and WHATWG extensions. HKSCS uses all 5,033 `codepoint` entries in the [JSON mapping](https://www.digitalpolicy.gov.hk/open_data/ccli/HKSCS2016.json) from the [Hong Kong Digital Policy Office open data portal](https://data.gov.hk/en-data/dataset/hk-dpo-dpo_hp-hong-kong-supplementary-character-set-related-information). The mapping moves H-8FA8 from U+2F9B2 to U+270F0 and excludes additions made after 2019.
 
-日文与韩文字表保留假名、韩文音节、汉字和符号。JIS X 0208 使用 [Unicode JIS0208.TXT](https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/JIS0208.TXT)；JIS X 0213 使用 [Project X0213 标准映射](https://x0213.org/codetable/jisx0213-2004-std.txt)。后者共有 11,233 个编码位置，其中 25 个映射为双码位序列，拆分并去重后得到 11,209 个码位。这里检查各码位的 `cmap` 覆盖；组合序列的排版效果需在字体预览中查看。
+The Japanese and Korean sets retain kana, Hangul syllables, Han characters, and symbols where present. JIS X 0208 uses [Unicode JIS0208.TXT](https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/JIS0208.TXT). JIS X 0213 uses the [Project X0213 standard mapping](https://x0213.org/codetable/jisx0213-2004-std.txt). Of its 11,233 positions, 25 map to pairs of code points. Splitting those pairs and deduplicating yields 11,209 code points. The coverage check examines each code point's `cmap` entry. Use the font preview to see how a sequence renders.
 
-KS X 1001 从 [Unicode KSC5601.TXT](https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/KSC/KSC5601.TXT) 中只取两个字节均在 A1–FE 的标准区域，保留 U+3164 韩文填充字符，排除 UHC 扩展区；其中含 2,350 个韩文音节。完整现代韩文音节另列 11,172 个码位。
+KS X 1001 comes from [Unicode KSC5601.TXT](https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/KSC/KSC5601.TXT). It retains entries whose two bytes both fall in A1–FE, including U+3164 HANGUL FILLER, and excludes the UHC extension. The result includes 2,350 Hangul syllables. The 11,172 modern Hangul syllables are counted separately.
 
-## 数据文件
+## Data files
 
-内置 UTF-8 字表保存在 `internal/coverage/data/`。字表按码位排序，无 BOM、分隔符或结尾换行。空格、全角空格等正式成员按原码位保留。可运行 `FontLens.exe --self-check` 校验内置字表的统计总数和覆盖结果。
+The built-in UTF-8 sets live in `internal/coverage/data/`. The files list members in code point order, with no BOM, separators, or trailing newline. Space characters such as U+0020 and U+3000 are stored as-is when they belong to a set. Run `FontLens.exe --self-check` to verify the built-in totals and coverage results.
 
-GB18030 的 14 个部首映射提取自 [ICU release-76-1 的 GB18030-2022 映射](https://github.com/unicode-org/icu/blob/release-76-1/icu4c/source/data/mappings/gb18030-2022.ucm)，其余分级范围按标准固定。已有 GB2312、GBK 数据保留原生成结果。数据许可及署名见 [第三方许可](../third_party/licenses/README.md)。
+The 14 GB18030 radical mappings come from the [GB18030-2022 mapping in ICU release-76-1](https://github.com/unicode-org/icu/blob/release-76-1/icu4c/source/data/mappings/gb18030-2022.ucm). The standard defines the remaining ranges. The GB2312 and GBK files retain the original generated data. For attribution and data licenses, see [Third-party licenses (Chinese)](../third_party/licenses/README.md).

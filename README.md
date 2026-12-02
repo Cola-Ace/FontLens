@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 FontLens (字镜) is an offline font browser for **Windows 11 x64**. It uses Go and MyGo for the native interface, DirectWrite for text layout, and Direct2D to draw font previews. Windows 10 x64 compatibility is untested.
 
-![FontLens in English previewing Dream Han Sans SC W27 with the English preset](resources/screenshots/fontlens-en.jpg)
+![FontLens in English previewing Dream Han Sans SC W27 with the English preset](docs/screenshots/fontlens-en.jpg)
 
 ## Download
 
@@ -24,7 +24,7 @@ Download `FontLens-vX.Y.Z-win-x64.exe` from [GitHub Releases](https://github.com
 2. Select a row to view font details and coverage, or double-click it to open the font file. Right-click the row to copy the family name, copy the font file for pasting into another folder, or select it in File Explorer.
 3. Check 2–4 rows and click **Compare** to preview them side by side with the same text.
 
-On first launch, FontLens uses Simplified Chinese if Chinese is the first preferred language in Windows, and English otherwise. Click **English** or **中文** at the bottom of the sidebar to switch. For more details, see the [user guide (Chinese)](docs/USER.md).
+On first launch, FontLens uses Simplified Chinese if Chinese is the first preferred language in Windows, and English otherwise. Click **English** or **中文** at the bottom of the sidebar to switch. For more details, see the [user guide](docs/USER.md).
 
 Browsing, previews, and coverage work offline. Font files are read-only in FontLens, and removing a source folder only removes it from the browser. FontLens stores settings in `%LocalAppData%\FontLens\settings.json` and keeps its SQLite index and coverage cache alongside it in `index.db`.
 
@@ -71,6 +71,6 @@ To prepare a release, update the version in [`mygo.json`](mygo.json) and add `re
 
 ## Data and licensing
 
-The source code is available under the [MIT license](LICENSE). Built-in character sets live in `internal/coverage/data/`. GB18030 implementation level 3 includes the 2024 amendment. Unicode 17.0 block totals exclude unassigned, surrogate, and private-use code points. Private-use areas are listed separately. For versions, counting rules, and sources, see [Built-in character sets (Chinese)](docs/CHARSETS.md).
+The source code is available under the [MIT license](LICENSE). Built-in character sets live in `internal/coverage/data/`. GB18030 implementation level 3 includes the 2024 amendment. Unicode 17.0 block totals exclude unassigned, surrogate, and private-use code points. Private-use areas are listed separately. For versions, counting rules, and sources, see [Built-in character sets](docs/CHARSETS.md).
 
-For literary sample credits and licenses for dependencies and data, see [Preview text sources (Chinese)](docs/PREVIEW_TEXTS.md) and [Third-party licenses (Chinese)](third_party/licenses/README.md).
+For literary sample credits and licenses for dependencies and data, see [Preview text sources](docs/PREVIEW_TEXTS.md) and [Third-party licenses (Chinese)](third_party/licenses/README.md).
