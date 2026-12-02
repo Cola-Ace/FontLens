@@ -1,4 +1,5 @@
 plan/
 .cache/
 dist/
+/scripts/
 *.exe
