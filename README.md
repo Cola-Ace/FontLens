@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 FontLens (字镜) is an offline font browser for **Windows 11 x64**. It uses Go and MyGo for the native interface, DirectWrite for text layout, and Direct2D to draw font previews. Windows 10 x64 compatibility is untested.
 
-![FontLens in English previewing Dream Han Sans SC W27 with the English preset](docs/screenshots/fontlens-en.jpg)
+![FontLens in English previewing Dream Han Sans SC W27 with the English preset](docs/screenshots/fontlens-en.png)
 
 ## Download
 
