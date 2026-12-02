@@ -33,10 +33,6 @@ func (a *appState) t(zh, en string) string {
 	return en
 }
 
-func (a *appState) title() string {
-	return a.t("字镜 · FontLens", "FontLens")
-}
-
 func (a *appState) errorText(err error) string {
 	return localize.ErrorText(err, a.language == chinese)
 }
@@ -53,6 +49,5 @@ func (a *appState) toggleLanguage() {
 	a.languageOverride = a.language
 	mygo.App.SetLanguages(a.language)
 	a.selectPreviewPreset(a.previewPreset)
-	a.window.SetTitle(a.title())
 	a.saveSettings()
 }

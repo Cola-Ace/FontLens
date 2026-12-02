@@ -152,8 +152,8 @@ func checkLanguageDefaults() error {
 		language  string
 		sample    string
 	}{
-		{[]string{"zh-Hans-CN"}, chinese, "字镜 · 字体预览 123"},
-		{[]string{"zh-TW"}, chinese, "字镜 · 字体预览 123"},
+		{[]string{"zh-Hans-CN"}, chinese, "字体预览 FontLens 123"},
+		{[]string{"zh-TW"}, chinese, "字体预览 FontLens 123"},
 		{[]string{"en-US", "zh-CN"}, english, defaultEnglishPreview},
 		{[]string{"ja-JP", "zh-CN"}, english, defaultEnglishPreview},
 		{nil, english, defaultEnglishPreview},

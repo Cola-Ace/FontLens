@@ -57,7 +57,7 @@ func Run() {
 		width := min(defaultWindowWidth, workArea.Width*9/10)
 		height := min(900, workArea.Height*9/10)
 		app.window = mygo.NewWindow(mygo.WindowOptions{
-			Title: app.title(), Width: width, Height: height,
+			Title: "FontLens", Width: width, Height: height,
 			MinWidth: min(1024, width), MinHeight: min(720, height),
 			Hidden: true,
 			// Retain the hidden first frame through DirectComposition instead of GDI.

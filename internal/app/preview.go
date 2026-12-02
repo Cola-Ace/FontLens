@@ -209,7 +209,7 @@ func (a *appState) previewToolbar(c *ui.Context) {
 
 func (a *appState) selectPreviewPreset(label string) {
 	a.previewPreset = customPreviewPreset
-	a.previewText = a.t("字镜 · 字体预览 123", defaultEnglishPreview)
+	a.previewText = a.t("字体预览 FontLens 123", defaultEnglishPreview)
 	if a.customPreviewText != nil {
 		a.previewText = *a.customPreviewText
 	}
